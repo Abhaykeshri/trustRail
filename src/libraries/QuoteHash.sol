@@ -8,7 +8,7 @@ library QuoteHash {
         "Quote(bytes32 orderId,address buyer,address seller,address asset,uint256 netAmount,uint256 feeBps,uint256 fiatMinorUnits,uint256 priceNumerator,uint256 priceDenominator,uint256 listingRevision,bytes32 offerId,uint256 offerVersion,uint256 nonce,uint256 validUntil)"
     );
     bytes32 internal constant PERMIT_TYPEHASH = keccak256(
-        "AdmissionPermit(bytes32 orderId,address wallet,address counterparty,address asset,uint256 netAmount,uint256 feeBps,uint256 policyVersion,uint256 epoch,uint256 nonce,uint256 validUntil)"
+        "AdmissionPermit(bytes32 orderId,bytes32 quoteHash,address wallet,address counterparty,address asset,uint256 netAmount,uint256 feeBps,uint256 policyVersion,uint256 epoch,uint256 nonce,uint256 validUntil)"
     );
     bytes32 internal constant RELEASE_TYPEHASH =
         keccak256("ReleaseAuthorization(bytes32 orderId,uint256 nonce,uint256 validUntil)");
@@ -77,6 +77,7 @@ library QuoteHash {
 
     function permitStructHash(
         bytes32 orderId,
+        bytes32 quoteHash,
         address wallet,
         address counterparty,
         address asset,
@@ -91,6 +92,7 @@ library QuoteHash {
             abi.encode(
                 PERMIT_TYPEHASH,
                 orderId,
+                quoteHash,
                 wallet,
                 counterparty,
                 asset,

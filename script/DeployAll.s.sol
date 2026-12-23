@@ -7,6 +7,11 @@ import { IERC20Metadata } from "@openzeppelin/contracts/token/ERC20/extensions/I
 import { ERC1967Proxy } from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import { EscrowManager } from "../src/EscrowManager.sol";
 
+interface ISafeGovernanceView {
+    function getThreshold() external view returns (uint256);
+    function getOwners() external view returns (address[] memory);
+}
+
 contract DeployAll is Script {
     function run() external returns (address proxy, address implementation, address timelock) {
         uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
@@ -18,14 +23,31 @@ contract DeployAll is Script {
         address tokenA = vm.envAddress("TOKEN_USDT");
         address tokenB = vm.envAddress("TOKEN_USDC");
         uint256 delay = vm.envUint("TIMELOCK_DELAY");
+        uint256 defaultFeeBps = vm.envUint("DEFAULT_FEE_BPS");
+        uint256 maxFeeBps = vm.envUint("MAX_FEE_BPS");
+        uint256 expiration = vm.envUint("ORDER_EXPIRATION");
+        uint8 tokenADecimals = uint8(vm.envUint("TOKEN_USDT_DECIMALS"));
+        uint8 tokenBDecimals = uint8(vm.envUint("TOKEN_USDC_DECIMALS"));
         require(
             multisig != address(0) && guardian != address(0) && admissionAuthority != address(0)
                 && disputeAuthority != address(0) && treasury != address(0),
             "zero governance address"
         );
+        require(multisig.code.length != 0, "governance is not a contract");
+        require(tokenA != tokenB, "duplicate stablecoin");
+        require(defaultFeeBps <= maxFeeBps && maxFeeBps <= 200, "invalid fee policy");
+        require(expiration > 0 && expiration <= 30 minutes, "invalid expiration");
+        try ISafeGovernanceView(multisig).getThreshold() returns (uint256 threshold) {
+            require(threshold == 2, "governance threshold is not 2");
+            address[] memory owners = ISafeGovernanceView(multisig).getOwners();
+            require(owners.length == 3, "governance must have three owners");
+        } catch {
+            revert("governance is not a 2-of-3 Safe");
+        }
         require(tokenA.code.length != 0 && tokenB.code.length != 0, "token has no code");
         require(
-            IERC20Metadata(tokenA).decimals() == 6 && IERC20Metadata(tokenB).decimals() == 6,
+            IERC20Metadata(tokenA).decimals() == tokenADecimals
+                && IERC20Metadata(tokenB).decimals() == tokenBDecimals,
             "stablecoin decimals mismatch"
         );
         vm.startBroadcast(deployerKey);
@@ -39,8 +61,8 @@ contract DeployAll is Script {
         assets[0] = tokenA;
         assets[1] = tokenB;
         uint8[] memory decimals = new uint8[](2);
-        decimals[0] = 6;
-        decimals[1] = 6;
+        decimals[0] = tokenADecimals;
+        decimals[1] = tokenBDecimals;
         bytes memory init = abi.encodeCall(
             EscrowManager.initialize,
             (
@@ -49,9 +71,9 @@ contract DeployAll is Script {
                 admissionAuthority,
                 disputeAuthority,
                 treasury,
-                200,
-                200,
-                1800,
+                defaultFeeBps,
+                maxFeeBps,
+                expiration,
                 assets,
                 decimals
             )

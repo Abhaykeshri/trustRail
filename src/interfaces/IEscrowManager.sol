@@ -32,6 +32,7 @@ interface IEscrowManager {
 
     struct AdmissionPermit {
         bytes32 orderId;
+        bytes32 quoteHash;
         address wallet;
         address counterparty;
         address asset;
@@ -103,6 +104,7 @@ interface IEscrowManager {
         bytes calldata buyerPermitSignature,
         AdmissionPermit calldata sellerPermit,
         bytes calldata sellerPermitSignature,
+        bytes calldata buyerSignature,
         bytes calldata sellerSignature
     ) external;
     function markPaymentSent(bytes32 orderId, uint256 claimNonce) external;

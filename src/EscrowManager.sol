@@ -68,6 +68,7 @@ contract EscrowManager is
         mapping(address => Admission) admissions;
         mapping(address => mapping(uint256 => bool)) usedPermitNonces;
         mapping(address => mapping(uint256 => bool)) usedQuoteNonces;
+        mapping(address => mapping(bytes32 => bool)) usedOffers;
         mapping(address => mapping(address => WalletExposure)) sellerExposure;
         mapping(address => mapping(address => WalletExposure)) buyerExposure;
         mapping(bytes32 => mapping(uint256 => bool)) usedResolutionNonces;
@@ -163,7 +164,7 @@ contract EscrowManager is
 
     function withdraw(address asset, uint256 amount, address recipient) external nonReentrant {
         if (amount == 0 || recipient == address(0)) revert InvalidAmount();
-        _asset(asset);
+        _assetForWithdrawal(asset);
         Layout storage l = _getLayout();
         Balance storage b = l.balances[msg.sender][asset];
         if (b.available < amount) revert Insolvent();
@@ -180,6 +181,7 @@ contract EscrowManager is
         bytes calldata buyerPermitSignature,
         AdmissionPermit calldata sellerPermit,
         bytes calldata sellerPermitSignature,
+        bytes calldata buyerSignature,
         bytes calldata sellerSignature
     ) external nonReentrant {
         Layout storage l = _getLayout();
@@ -193,15 +195,24 @@ contract EscrowManager is
             revert InvalidAmount();
         }
         AssetConfig memory cfg = _asset(q.asset);
-        if (q.feeBps != l.feeBps || q.validUntil < block.timestamp || q.priceDenominator == 0) {
+        if (
+            q.feeBps != l.feeBps || q.validUntil < block.timestamp || q.priceNumerator == 0
+                || q.priceDenominator == 0 || q.fiatMinorUnits == 0 || q.offerId == bytes32(0)
+                || q.offerVersion == 0 || q.listingRevision == 0
+        ) {
             revert Expired();
         }
         if (q.buyer != buyerPermit.wallet || q.seller != sellerPermit.wallet) revert WrongOrder();
-        _checkPermit(buyerPermit, buyerPermitSignature, q.seller, q.asset, q.netAmount, q.feeBps, orderId);
-        _checkPermit(sellerPermit, sellerPermitSignature, q.buyer, q.asset, q.netAmount, q.feeBps, orderId);
-        if (l.usedQuoteNonces[q.seller][q.nonce]) revert Replay();
         bytes32 quoteStruct = QuoteHash.quoteStructHash(q);
         bytes32 quoteHash = _hashTypedDataV4(quoteStruct);
+        _checkPermit(
+            buyerPermit, buyerPermitSignature, q.seller, q.asset, q.netAmount, q.feeBps, orderId, quoteHash
+        );
+        _checkPermit(
+            sellerPermit, sellerPermitSignature, q.buyer, q.asset, q.netAmount, q.feeBps, orderId, quoteHash
+        );
+        if (l.usedQuoteNonces[q.seller][q.nonce] || l.usedOffers[q.seller][q.offerId]) revert Replay();
+        if (!_isValidSignature(q.buyer, quoteHash, buyerSignature)) revert InvalidSignature();
         if (!_isValidSignature(q.seller, quoteHash, sellerSignature)) revert InvalidSignature();
         uint256 fee = Math.mulDiv(q.netAmount, q.feeBps, BPS_DENOMINATOR);
         uint256 gross = q.netAmount + fee;
@@ -220,6 +231,7 @@ contract EscrowManager is
         be.amount += gross;
         be.count += 1;
         l.usedQuoteNonces[q.seller][q.nonce] = true;
+        l.usedOffers[q.seller][q.offerId] = true;
         l.usedPermitNonces[buyerPermit.wallet][buyerPermit.nonce] = true;
         l.usedPermitNonces[sellerPermit.wallet][sellerPermit.nonce] = true;
         l.orders[orderId] = Order(
@@ -419,6 +431,13 @@ contract EscrowManager is
         if (!cfg.enabled || asset.code.length == 0) revert UnsupportedAsset();
     }
 
+    function _assetForWithdrawal(address asset) internal view returns (AssetConfig memory cfg) {
+        cfg = _getLayout().assets[asset];
+        if (cfg.decimals == 0 || asset.code.length == 0 || IERC20Metadata(asset).decimals() != cfg.decimals) {
+            revert UnsupportedAsset();
+        }
+    }
+
     function _setAsset(
         address asset,
         uint8 decimals,
@@ -439,19 +458,21 @@ contract EscrowManager is
         address asset,
         uint256 netAmount,
         uint256 feeBps,
-        bytes32 orderId
+        bytes32 orderId,
+        bytes32 quoteHash
     ) internal view {
         Layout storage l = _getLayout();
         Admission memory a = l.admissions[p.wallet];
         if (
             !a.approved || a.epoch != p.epoch || p.validUntil < block.timestamp || p.orderId != orderId
-                || p.counterparty != counterparty || p.asset != asset || p.netAmount != netAmount
-                || p.feeBps != feeBps || p.policyVersion != l.admissionVersion
+                || p.quoteHash != quoteHash || p.counterparty != counterparty || p.asset != asset
+                || p.netAmount != netAmount || p.feeBps != feeBps || p.policyVersion != l.admissionVersion
                 || l.usedPermitNonces[p.wallet][p.nonce]
         ) revert NotApproved();
         bytes32 digest = _hashTypedDataV4(
             QuoteHash.permitStructHash(
                 p.orderId,
+                p.quoteHash,
                 p.wallet,
                 p.counterparty,
                 p.asset,
@@ -477,10 +498,16 @@ contract EscrowManager is
     }
 
     function _safeExactTransfer(address asset, address recipient, uint256 amount) internal {
+        if (amount == 0) return;
         uint256 beforeBalance = IERC20(asset).balanceOf(address(this));
+        uint256 recipientBefore = IERC20(asset).balanceOf(recipient);
         IERC20(asset).safeTransfer(recipient, amount);
         uint256 afterBalance = IERC20(asset).balanceOf(address(this));
-        if (beforeBalance < afterBalance || beforeBalance - afterBalance != amount) {
+        uint256 recipientAfter = IERC20(asset).balanceOf(recipient);
+        if (
+            beforeBalance < afterBalance || beforeBalance - afterBalance != amount
+                || recipientAfter < recipientBefore || recipientAfter - recipientBefore != amount
+        ) {
             revert ExactTransferRequired();
         }
     }

@@ -26,7 +26,7 @@ contract EscrowManagerTest is Test {
         "Quote(bytes32 orderId,address buyer,address seller,address asset,uint256 netAmount,uint256 feeBps,uint256 fiatMinorUnits,uint256 priceNumerator,uint256 priceDenominator,uint256 listingRevision,bytes32 offerId,uint256 offerVersion,uint256 nonce,uint256 validUntil)"
     );
     bytes32 constant PERMIT_TYPEHASH = keccak256(
-        "AdmissionPermit(bytes32 orderId,address wallet,address counterparty,address asset,uint256 netAmount,uint256 feeBps,uint256 policyVersion,uint256 epoch,uint256 nonce,uint256 validUntil)"
+        "AdmissionPermit(bytes32 orderId,bytes32 quoteHash,address wallet,address counterparty,address asset,uint256 netAmount,uint256 feeBps,uint256 policyVersion,uint256 epoch,uint256 nonce,uint256 validUntil)"
     );
     bytes32 constant RELEASE_TYPEHASH =
         keccak256("ReleaseAuthorization(bytes32 orderId,uint256 nonce,uint256 validUntil)");
@@ -96,7 +96,7 @@ contract EscrowManagerTest is Test {
         bytes memory buyerPermitSig = _sign(admissionKey, _digest(_permitHash(bp)));
         bytes memory sellerPermitSig = _sign(admissionKey, _digest(_permitHash(sp)));
         bytes memory quoteSig = _sign(sellerKey, _digest(_quoteHash(q)));
-        escrow.lockOrder(orderId, q, bp, buyerPermitSig, sp, sellerPermitSig, quoteSig);
+        _lock(orderId, q, bp, buyerPermitSig, sp, sellerPermitSig, quoteSig);
         (uint256 available, uint256 reserved) = escrow.getBalance(seller, address(token));
         assertEq(available, 0);
         assertEq(reserved, 102_000_000);
@@ -119,7 +119,7 @@ contract EscrowManagerTest is Test {
         bytes memory bps = _sign(admissionKey, _digest(_permitHash(bp)));
         bytes memory sps = _sign(admissionKey, _digest(_permitHash(sp)));
         bytes memory qs = _sign(sellerKey, _digest(_quoteHash(q)));
-        escrow.lockOrder(id, q, bp, bps, sp, sps, qs);
+        _lock(id, q, bp, bps, sp, sps, qs);
         uint64 deadline = escrow.getOrder(id).deadline;
         vm.warp(deadline);
         vm.prank(buyer);
@@ -138,7 +138,7 @@ contract EscrowManagerTest is Test {
         bytes memory bps = _sign(admissionKey, _digest(_permitHash(bp)));
         bytes memory sps = _sign(admissionKey, _digest(_permitHash(sp)));
         bytes memory qs = _sign(sellerKey, _digest(_quoteHash(q)));
-        escrow.lockOrder(id, q, bp, bps, sp, sps, qs);
+        _lock(id, q, bp, bps, sp, sps, qs);
         vm.prank(buyer);
         escrow.markPaymentSent(id, 0);
         uint256 validUntil = block.timestamp + 300;
@@ -161,7 +161,24 @@ contract EscrowManagerTest is Test {
         bytes memory sps = _sign(admissionKey, _digest(_permitHash(sp)));
         bytes memory qs = _sign(sellerKey, _digest(_quoteHash(q)));
         vm.expectRevert();
-        escrow.lockOrder(keccak256("different-order"), q, bp, bps, sp, sps, qs);
+        _lock(keccak256("different-order"), q, bp, bps, sp, sps, qs);
+    }
+
+    function testOfferCannotBeReusedWithAnotherQuoteNonce() public {
+        vm.prank(seller);
+        escrow.deposit(address(token), 204_000_000);
+        bytes32 offer = keccak256("unique-offer");
+        bytes32 first = keccak256("offer-first");
+        IEscrowManager.Quote memory q = _quote(first, 100_000_000, 70, offer);
+        IEscrowManager.AdmissionPermit memory bp = _permit(first, buyer, seller, 70, 100_000_000);
+        IEscrowManager.AdmissionPermit memory sp = _permit(first, seller, buyer, 71, 100_000_000);
+        _lock(first, q, bp, "", sp, "", _sign(sellerKey, _digest(_quoteHash(q))));
+        bytes32 second = keccak256("offer-second");
+        q = _quote(second, 100_000_000, 72, offer);
+        bp = _permit(second, buyer, seller, 72, 100_000_000);
+        sp = _permit(second, seller, buyer, 73, 100_000_000);
+        vm.expectRevert();
+        _lock(second, q, bp, "", sp, "", "");
     }
 
     function testOutboundExactDeltaRejectsMaliciousToken() public {
@@ -186,10 +203,77 @@ contract EscrowManagerTest is Test {
         IEscrowManager.AdmissionPermit memory bp = _permit(id, buyer, seller, 13, 100_000);
         IEscrowManager.AdmissionPermit memory sp = _permit(id, seller, buyer, 14, 100_000);
         vm.expectRevert();
-        escrow.lockOrder(id, q, bp, "", sp, "", "");
+        _lock(id, q, bp, "", sp, "", "");
         vm.prank(seller);
         escrow.withdraw(address(token), 1_000_000, seller);
         assertEq(token.balanceOf(seller), 1_000_000_000);
+    }
+
+    function testDisablingAssetStopsExposureButPreservesWithdrawalAndRecovery() public {
+        vm.prank(seller);
+        escrow.deposit(address(token), 1_000_000);
+        escrow.setAsset(address(token), 6, false, type(uint256).max, type(uint256).max);
+        vm.prank(seller);
+        escrow.withdraw(address(token), 1_000_000, seller);
+        assertEq(escrow.liabilityOf(address(token)), 0);
+        vm.expectRevert();
+        escrow.deposit(address(token), 1);
+    }
+
+    function testBuyerMustExplicitlyAuthorizeAcceptedQuote() public {
+        vm.prank(seller);
+        escrow.deposit(address(token), 102_000_000);
+        bytes32 id = keccak256("buyer-auth-required");
+        IEscrowManager.Quote memory q = _quote(id, 100_000_000, 61, keccak256("buyer-auth-offer"));
+        IEscrowManager.AdmissionPermit memory bp = _permit(id, buyer, seller, 61, 100_000_000);
+        IEscrowManager.AdmissionPermit memory sp = _permit(id, seller, buyer, 62, 100_000_000);
+        bytes32 quoteHash = _digest(_quoteHash(q));
+        bp.quoteHash = quoteHash;
+        sp.quoteHash = quoteHash;
+        vm.expectRevert();
+        escrow.lockOrder(
+            id,
+            q,
+            bp,
+            _sign(admissionKey, _digest(_permitHash(bp))),
+            sp,
+            _sign(admissionKey, _digest(_permitHash(sp))),
+            "",
+            _sign(sellerKey, quoteHash)
+        );
+    }
+
+    function testZeroFeeSettlementUsesExactRecipientDelta() public {
+        escrow.setFeeBps(0);
+        vm.prank(seller);
+        escrow.deposit(address(token), 100_000_000);
+        bytes32 id = keccak256("zero-fee");
+        IEscrowManager.Quote memory q = _quote(id, 100_000_000, 63, keccak256("zero-fee-offer"));
+        q.feeBps = 0;
+        IEscrowManager.AdmissionPermit memory bp = _permit(id, buyer, seller, 63, 100_000_000);
+        IEscrowManager.AdmissionPermit memory sp = _permit(id, seller, buyer, 64, 100_000_000);
+        bp.feeBps = 0;
+        sp.feeBps = 0;
+        _lock(
+            id,
+            q,
+            bp,
+            _sign(admissionKey, _digest(_permitHash(bp))),
+            sp,
+            _sign(admissionKey, _digest(_permitHash(sp))),
+            _sign(sellerKey, _digest(_quoteHash(q)))
+        );
+        vm.prank(buyer);
+        escrow.markPaymentSent(id, 0);
+        uint256 validUntil = block.timestamp + 300;
+        escrow.releaseOrder(
+            id,
+            1,
+            validUntil,
+            _sign(sellerKey, _digest(keccak256(abi.encode(RELEASE_TYPEHASH, id, 1, validUntil))))
+        );
+        assertEq(token.balanceOf(buyer), 100_000_000);
+        assertEq(token.balanceOf(treasury), 0);
     }
 
     function testUnauthorizedPolicyAndFeeChangesRevert() public {
@@ -211,7 +295,7 @@ contract EscrowManagerTest is Test {
         IEscrowManager.Quote memory q = _quote(id, 100_000_000, 11, keccak256("offer-dispute"));
         IEscrowManager.AdmissionPermit memory bp = _permit(id, buyer, seller, 11, 100_000_000);
         IEscrowManager.AdmissionPermit memory sp = _permit(id, seller, buyer, 12, 100_000_000);
-        escrow.lockOrder(
+        _lock(
             id,
             q,
             bp,
@@ -247,7 +331,7 @@ contract EscrowManagerTest is Test {
         IEscrowManager.Quote memory q = _quote(id, 100_000_000, 21, keccak256("offer-cancel"));
         IEscrowManager.AdmissionPermit memory bp = _permit(id, buyer, seller, 21, 100_000_000);
         IEscrowManager.AdmissionPermit memory sp = _permit(id, seller, buyer, 22, 100_000_000);
-        escrow.lockOrder(
+        _lock(
             id,
             q,
             bp,
@@ -324,7 +408,7 @@ contract EscrowManagerTest is Test {
             address(this),
             address(this),
             address(this),
-            0,
+            1,
             200,
             1800,
             assets,
@@ -344,13 +428,13 @@ contract EscrowManagerTest is Test {
         IEscrowManager.AdmissionPermit memory bp = _permit(id, buyer, seller, 31, 0);
         IEscrowManager.AdmissionPermit memory sp = _permit(id, seller, buyer, 32, 0);
         vm.expectRevert();
-        escrow.lockOrder(id, q, bp, "", sp, "", "");
+        _lock(id, q, bp, "", sp, "", "");
         q = _quote(id, 100_000, 33, keccak256("expired"));
         q.validUntil = block.timestamp - 1;
         bp = _permit(id, buyer, seller, 33, 100_000);
         sp = _permit(id, seller, buyer, 34, 100_000);
         vm.expectRevert();
-        escrow.lockOrder(
+        _lock(
             id,
             q,
             bp,
@@ -364,7 +448,7 @@ contract EscrowManagerTest is Test {
         sp = _permit(id, seller, buyer, 36, 100_000);
         escrow.setAsset(address(token), 6, true, 1, 1);
         vm.expectRevert();
-        escrow.lockOrder(
+        _lock(
             id,
             q,
             bp,
@@ -395,7 +479,7 @@ contract EscrowManagerTest is Test {
         IEscrowManager.Quote memory q = _quote(id, 100_000_000, 41, keccak256("invalid"));
         IEscrowManager.AdmissionPermit memory bp = _permit(id, buyer, seller, 41, 100_000_000);
         IEscrowManager.AdmissionPermit memory sp = _permit(id, seller, buyer, 42, 100_000_000);
-        escrow.lockOrder(
+        _lock(
             id,
             q,
             bp,
@@ -440,14 +524,14 @@ contract EscrowManagerTest is Test {
         IEscrowManager.AdmissionPermit memory sp = _permit(id, seller, buyer, 52, 100_000_000);
         bp.wallet = seller;
         vm.expectRevert();
-        escrow.lockOrder(id, q, bp, "", sp, "", "");
+        _lock(id, q, bp, "", sp, "", "");
         bp.wallet = buyer;
         bp.policyVersion = 2;
         vm.expectRevert();
-        escrow.lockOrder(id, q, bp, "", sp, "", "");
+        _lock(id, q, bp, "", sp, "", "");
         bp.policyVersion = 1;
         vm.expectRevert();
-        escrow.lockOrder(
+        _lock(
             id,
             q,
             bp,
@@ -457,7 +541,7 @@ contract EscrowManagerTest is Test {
             ""
         );
         q.validUntil = block.timestamp + 600;
-        escrow.lockOrder(
+        _lock(
             id,
             q,
             bp,
@@ -474,7 +558,7 @@ contract EscrowManagerTest is Test {
         sp.orderId = replayId;
         sp.nonce = 54;
         vm.expectRevert();
-        escrow.lockOrder(
+        _lock(
             replayId,
             q,
             bp,
@@ -521,6 +605,7 @@ contract EscrowManagerTest is Test {
             abi.encode(
                 PERMIT_TYPEHASH,
                 p.orderId,
+                p.quoteHash,
                 p.wallet,
                 p.counterparty,
                 p.asset,
@@ -568,7 +653,7 @@ contract EscrowManagerTest is Test {
             address(token),
             amount,
             200,
-            0,
+            1,
             1,
             1,
             1,
@@ -585,8 +670,37 @@ contract EscrowManagerTest is Test {
         returns (IEscrowManager.AdmissionPermit memory)
     {
         return IEscrowManager.AdmissionPermit(
-            orderId, wallet, counterparty, address(token), amount, 200, 1, 1, nonce, block.timestamp + 600
+            orderId,
+            bytes32(0),
+            wallet,
+            counterparty,
+            address(token),
+            amount,
+            200,
+            1,
+            1,
+            nonce,
+            block.timestamp + 600
         );
+    }
+
+    function _lock(
+        bytes32 orderId,
+        IEscrowManager.Quote memory q,
+        IEscrowManager.AdmissionPermit memory bp,
+        bytes memory bps,
+        IEscrowManager.AdmissionPermit memory sp,
+        bytes memory sps,
+        bytes memory qs
+    ) internal {
+        bytes32 quoteHash = _digest(_quoteHash(q));
+        if (bp.quoteHash == bytes32(0)) {
+            bp.quoteHash = quoteHash;
+            sp.quoteHash = quoteHash;
+            bps = _sign(admissionKey, _digest(_permitHash(bp)));
+            sps = _sign(admissionKey, _digest(_permitHash(sp)));
+        }
+        escrow.lockOrder(orderId, q, bp, bps, sp, sps, _sign(buyerKey, quoteHash), qs);
     }
 
     function _sign(uint256 key, bytes32 digest) internal returns (bytes memory) {

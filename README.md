@@ -12,10 +12,14 @@ This repository is a portfolio/testnet implementation and is not audited or appr
 forge fmt --check
 forge build --sizes
 forge test -vvv
-forge test --match-path "test/invariant/*"
-forge coverage --ir-minimum
+forge test --match-path "test/invariant/*" --invariant-depth 32
+forge test --match-path "test/fork/*"
+forge coverage --ir-minimum --invariant-depth 32 --report lcov
+pnpm check:coverage
+pnpm check:abi
+pnpm check:storage
 forge test --gas-report
-pnpm deploy:contracts -- --network anvil
+pnpm deploy:contracts
 ```
 
 The deployment wrapper validates the configured chain ID, simulates first, and requires `BROADCAST_APPROVED=true` before broadcasting. It never reads private keys from committed configuration. Testnet and mainnet-style public addresses must be supplied through environment variables in `network.config.ts` references.
@@ -24,11 +28,11 @@ The deployment wrapper validates the configured chain ID, simulates first, and r
 
 `EscrowManager` is the single custody and accounting core behind an ERC1967 UUPS proxy. It uses OpenZeppelin Contracts v5.4.0 and Contracts Upgradeable v5.4.0. Seller liquidity is split into available and reserved balances. A lock reserves `net + floor(net * feeBps / 10,000)`; release transfers net to the buyer and the snapped fee to the snapped treasury. Expiry and unpaid cancellation return the gross reserve with zero fee.
 
-All new exposure requires current admission epochs and two admission permits signed by the configured admission signer. Seller quotes, release authorizations, and dispute approvals use EIP-712 digests bound to chain ID and proxy address. Safe exits remain available while new exposure is paused.
+All new exposure requires current admission epochs and two admission permits signed by the configured admission signer, plus explicit buyer and seller authorization of the complete accepted quote hash. Offer IDs are unique per seller. Seller quotes, release authorizations, and dispute approvals use EIP-712 digests bound to chain ID and proxy address. Safe exits remain available while new exposure is paused or an asset is disabled.
 
 ## Deployment
 
-Populate public network values and external secret references in environment variables. The deployer key is supplied only as `DEPLOYER_PRIVATE_KEY`. The script deploys a TimelockController, implementation, and initialized ERC1967 proxy; the proxy's admin and upgrader role are assigned to the timelock. The governance multisig is proposer and executor. Existing confirmed deployments must be reviewed before any upgrade; this wrapper intentionally does not silently replace an existing proxy.
+Populate public network values and external secret references in environment variables. The deployer key is supplied only as `DEPLOYER_PRIVATE_KEY`. The script deploys a TimelockController, implementation, and initialized ERC1967 proxy; the proxy's admin and upgrader role are assigned to the timelock. The governance multisig is proposer and executor and must expose a 2-of-3 Safe-compatible owner set. Existing confirmed deployments are rejected. Upgrades use the separate `pnpm upgrade:contracts` workflow, which requires explicit approval and an independently approved storage-layout hash.
 
 ## Backend handoff
 

@@ -7,13 +7,11 @@ const requested = process.argv.indexOf("--network");
 const network = requested >= 0 ? process.argv[requested + 1] : undefined;
 const config = getNetwork(network);
 const existingManifest = `deployments/${config.chainId}.json`;
-if (existsSync(existingManifest) && process.env.DEPLOYMENT_ACTION !== "upgrade") {
-  throw new Error(`Refusing duplicate deployment: ${existingManifest} exists. Use the controlled upgrade workflow instead.`);
-}
+if (existsSync(existingManifest)) throw new Error(`Refusing duplicate deployment: ${existingManifest} exists. Use scripts/upgrade.ts for upgrades.`);
 const rpc = process.env[config.rpcEnv];
 if (!rpc) throw new Error(`Missing ${config.rpcEnv}`);
 if (!process.env.DEPLOYER_PRIVATE_KEY) throw new Error("Missing DEPLOYER_PRIVATE_KEY; no private keys belong in Git");
-for (const [key, value] of Object.entries({ GOVERNANCE_MULTISIG: config.multisig, GUARDIAN_ADDRESS: config.guardian, ADMISSION_AUTHORITY: config.admissionAuthority, DISPUTE_AUTHORITY: config.disputeAuthority, TREASURY_ADDRESS: config.treasury, TOKEN_USDT: config.usdt.address, TOKEN_USDC: config.usdc.address, TIMELOCK_DELAY: String(config.timelockDelaySeconds) })) process.env[key] = value;
+for (const [key, value] of Object.entries({ GOVERNANCE_MULTISIG: config.multisig, GUARDIAN_ADDRESS: config.guardian, ADMISSION_AUTHORITY: config.admissionAuthority, DISPUTE_AUTHORITY: config.disputeAuthority, TREASURY_ADDRESS: config.treasury, TOKEN_USDT: config.usdt.address, TOKEN_USDC: config.usdc.address, TOKEN_USDT_DECIMALS: String(config.usdt.decimals), TOKEN_USDC_DECIMALS: String(config.usdc.decimals), TIMELOCK_DELAY: String(config.timelockDelaySeconds), DEFAULT_FEE_BPS: String(config.defaultFeeBps), MAX_FEE_BPS: String(config.maxFeeBps), ORDER_EXPIRATION: String(config.orderExpirationSeconds) })) process.env[key] = value;
 console.log(`Simulating deployment on ${config.name} (chain ${config.chainId}) before broadcast approval`);
 execFileSync("forge", ["script", "script/DeployAll.s.sol:DeployAll", "--rpc-url", rpc], { stdio: "inherit", env: process.env });
 if (!config.allowBroadcast && process.env.BROADCAST_APPROVED !== "true") throw new Error("Broadcast is disabled for this network; set BROADCAST_APPROVED=true only after explicit review");
@@ -35,19 +33,23 @@ const addressOf = (name: string) => transactions.find((t) => t.contractName === 
 const proxy = addressOf("ERC1967Proxy"); const implementation = addressOf("EscrowManager"); const timelock = addressOf("TimelockController");
 if (!proxy || !implementation || !timelock) throw new Error("Broadcast receipt did not contain proxy, implementation, and timelock addresses");
 const deployment = transactions.find((t) => t.contractAddress === proxy);
-let commit = "uncommitted";
-try {
-  commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-} catch {
-  console.warn("No git commit is available; recording the deployment as uncommitted.");
+if (!deployment?.hash) throw new Error("Proxy transaction hash missing from broadcast receipt");
+const txReceipt = JSON.parse(execFileSync("cast", ["receipt", deployment.hash, "--rpc-url", rpc, "--json"], { encoding: "utf8" })) as { blockNumber?: string; status?: string };
+if (txReceipt.status !== "0x1") throw new Error("Proxy deployment transaction did not succeed");
+const deploymentBlock = Number.parseInt(txReceipt.blockNumber ?? "0", 16);
+const latestBlock = Number(execFileSync("cast", ["block-number", "--rpc-url", rpc], { encoding: "utf8" }).trim());
+if (latestBlock + 1 < deploymentBlock + config.confirmations) {
+  throw new Error(`Deployment has ${latestBlock - deploymentBlock + 1} confirmations; ${config.confirmations} required`);
 }
+let commit = "uncommitted";
+commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const configHash = createHash("sha256").update(JSON.stringify(config)).digest("hex");
 const codeHash = (address: string) => {
   const code = execFileSync("cast", ["code", address, "--rpc-url", rpc], { encoding: "utf8" }).trim();
   if (code === "0x" || code.length < 4) throw new Error(`No deployed bytecode at ${address}`);
   return execFileSync("cast", ["keccak"], { input: `${code}\n`, encoding: "utf8" }).trim();
 };
-const manifest = { network: config.name, chainId: config.chainId, proxy, implementation, timelock, deploymentBlock: Number(deployment?.receipt?.blockNumber ?? 0), transactionHash: deployment?.hash ?? "", configHash: `0x${configHash}`, commit, codeHashes: { proxy: codeHash(proxy), implementation: codeHash(implementation), timelock: codeHash(timelock) } };
+const manifest = { network: config.name, chainId: config.chainId, proxy, implementation, timelock, deploymentBlock, confirmations: config.confirmations, transactionHash: deployment?.hash ?? "", configHash: `0x${configHash}`, commit, codeHashes: { proxy: codeHash(proxy), implementation: codeHash(implementation), timelock: codeHash(timelock) } };
 mkdirSync("deployments", { recursive: true });
 writeFileSync(`deployments/${config.chainId}.json`, JSON.stringify(manifest, null, 2));
 console.log(`Deployment manifest written to deployments/${config.chainId}.json`);

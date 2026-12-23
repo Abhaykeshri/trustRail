@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.25;
+
+import { Test } from "forge-std/Test.sol";
+import { IERC20Metadata } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+
+contract EscrowManagerForkTest is Test {
+    function testForkStablecoinContractsHaveExpectedMetadata() public {
+        string memory rpc = vm.envOr("FOUNDRY_FORK_URL", string(""));
+        if (bytes(rpc).length == 0) return;
+        vm.createSelectFork(rpc);
+        address usdt = vm.envOr("FORK_USDT", address(0));
+        address usdc = vm.envOr("FORK_USDC", address(0));
+        require(usdt != address(0) && usdc != address(0), "FORK_USDT/FORK_USDC required");
+        assertGt(usdt.code.length, 0);
+        assertGt(usdc.code.length, 0);
+        assertEq(IERC20Metadata(usdt).decimals(), 6);
+        assertEq(IERC20Metadata(usdc).decimals(), 6);
+        assertGt(IERC20Metadata(usdt).totalSupply(), 0);
+        assertGt(IERC20Metadata(usdc).totalSupply(), 0);
+    }
+}

@@ -16,10 +16,10 @@ This is an engineering review, not an independent audit.
 ## Findings and follow-up
 
 1. High release blocker: no independent audit. Required before real funds.
-2. High release blocker: dispute-resolution integration and malicious-token tests are not complete.
-3. Medium: the invariant campaign currently probes public methods from an unfunded setup and therefore produces many expected reverts; a stateful actor handler is required for economic conservation evidence.
+2. High release blocker: live fork/testnet evidence and independent Safe verification are external requirements.
+3. Medium: the stateful invariant and malicious-token campaigns are locally complete; live issuer-specific token behavior remains an external risk.
 4. Medium: Forge lint reports event-after-external-call warnings. State changes occur before transfers and the paths are guarded, but event ordering should be reviewed during audit.
-5. Medium: the current deployment wrapper does not produce a manifest until a real broadcast receipt is available; it intentionally refuses to fabricate addresses.
+5. Medium: the deployment wrapper now requires actual receipts/status and confirmations, and refuses duplicate deployments; upgrade scheduling is separated and storage-hash gated.
 6. Operational: issuer freeze/blacklist, RPC outage, signer compromise, chain halt, and governance capture remain documented residual risks.
 
 No finding is marked resolved by assertion weakening or skipped tests.
