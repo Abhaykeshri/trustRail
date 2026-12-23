@@ -1,6 +1,116 @@
 {
   "version": 1,
   "namespaces": {
+    "openzeppelin.storage.AccessControl": {
+      "namespace": "openzeppelin.storage.AccessControl",
+      "annotation": "erc7201:openzeppelin.storage.AccessControl",
+      "members": [
+        {
+          "name": "_roles",
+          "type": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+          "typeIdentifier": "t_mapping$_t_bytes32_$_t_struct$_RoleData_$_storage_$",
+          "slot": 0,
+          "offset": 0,
+          "size": 32,
+          "nested": [
+            {
+              "name": "hasRole",
+              "type": "mapping(address => bool)",
+              "typeIdentifier": "t_mapping$_t_address_$_t_bool_$",
+              "slot": 0,
+              "offset": 0,
+              "size": 32,
+              "key": "address",
+              "value": "bool"
+            },
+            {
+              "name": "adminRole",
+              "type": "bytes32",
+              "typeIdentifier": "t_bytes32",
+              "slot": 1,
+              "offset": 0,
+              "size": 32
+            }
+          ],
+          "key": "bytes32",
+          "value": "struct AccessControlUpgradeable.RoleData"
+        }
+      ]
+    },
+    "openzeppelin.storage.Initializable": {
+      "namespace": "openzeppelin.storage.Initializable",
+      "annotation": "erc7201:openzeppelin.storage.Initializable",
+      "members": [
+        {
+          "name": "_initialized",
+          "type": "uint64",
+          "typeIdentifier": "t_uint64",
+          "slot": 0,
+          "offset": 0,
+          "size": 8
+        },
+        {
+          "name": "_initializing",
+          "type": "bool",
+          "typeIdentifier": "t_bool",
+          "slot": 0,
+          "offset": 8,
+          "size": 1
+        }
+      ]
+    },
+    "openzeppelin.storage.ReentrancyGuard": {
+      "namespace": "openzeppelin.storage.ReentrancyGuard",
+      "annotation": "erc7201:openzeppelin.storage.ReentrancyGuard",
+      "members": [
+        {
+          "name": "_status",
+          "type": "uint256",
+          "typeIdentifier": "t_uint256",
+          "slot": 0,
+          "offset": 0,
+          "size": 32
+        }
+      ]
+    },
+    "openzeppelin.storage.EIP712": {
+      "namespace": "openzeppelin.storage.EIP712",
+      "annotation": "erc7201:openzeppelin.storage.EIP712",
+      "members": [
+        {
+          "name": "_hashedName",
+          "type": "bytes32",
+          "typeIdentifier": "t_bytes32",
+          "slot": 0,
+          "offset": 0,
+          "size": 32
+        },
+        {
+          "name": "_hashedVersion",
+          "type": "bytes32",
+          "typeIdentifier": "t_bytes32",
+          "slot": 1,
+          "offset": 0,
+          "size": 32
+        },
+        {
+          "name": "_name",
+          "type": "string",
+          "typeIdentifier": "t_string_storage_ptr",
+          "slot": 2,
+          "offset": 0,
+          "size": 32
+        },
+        {
+          "name": "_version",
+          "type": "string",
+          "typeIdentifier": "t_string_storage_ptr",
+          "slot": 3,
+          "offset": 0,
+          "size": 32
+        }
+      ]
+    },
     "trustrail.storage": {
       "namespace": "trustrail.storage",
       "annotation": "erc7201:trustrail.storage",
@@ -155,15 +265,25 @@
               "name": "state",
               "type": "enum IEscrowManager.OrderState",
               "typeIdentifier": "t_enum$_OrderState_$",
-              "slot": 7,
-              "offset": 0,
-              "size": 32
+              "slot": 6,
+              "offset": 8,
+              "size": 1,
+              "enumMembers": [
+                "NONE",
+                "LOCKED",
+                "PAYMENT_MARKED",
+                "DISPUTED",
+                "RELEASED",
+                "EXPIRED",
+                "CANCELLED",
+                "RETURNED"
+              ]
             },
             {
               "name": "quoteNonce",
               "type": "uint256",
               "typeIdentifier": "t_uint256",
-              "slot": 8,
+              "slot": 7,
               "offset": 0,
               "size": 32
             },
@@ -171,7 +291,7 @@
               "name": "paymentNonce",
               "type": "uint256",
               "typeIdentifier": "t_uint256",
-              "slot": 9,
+              "slot": 8,
               "offset": 0,
               "size": 32
             },
@@ -179,7 +299,7 @@
               "name": "disputeNonce",
               "type": "uint256",
               "typeIdentifier": "t_uint256",
-              "slot": 10,
+              "slot": 9,
               "offset": 0,
               "size": 32
             },
@@ -187,7 +307,7 @@
               "name": "quoteHash",
               "type": "bytes32",
               "typeIdentifier": "t_bytes32",
-              "slot": 11,
+              "slot": 10,
               "offset": 0,
               "size": 32
             },
@@ -195,7 +315,7 @@
               "name": "treasury",
               "type": "address",
               "typeIdentifier": "t_address",
-              "slot": 12,
+              "slot": 11,
               "offset": 0,
               "size": 20
             },
@@ -203,7 +323,7 @@
               "name": "feeBps",
               "type": "uint256",
               "typeIdentifier": "t_uint256",
-              "slot": 13,
+              "slot": 12,
               "offset": 0,
               "size": 32
             },
@@ -211,7 +331,7 @@
               "name": "fiatCurrency",
               "type": "bytes3",
               "typeIdentifier": "t_bytes3",
-              "slot": 14,
+              "slot": 13,
               "offset": 0,
               "size": 3
             }

@@ -22,6 +22,21 @@ const rpc = process.env[config.rpcEnv];
 if (!rpc) throw new Error(`Missing ${config.rpcEnv}`);
 const chainId = execFileSync("cast", ["chain-id", "--rpc-url", rpc], { encoding: "utf8" }).trim();
 if (Number(chainId) !== config.chainId) throw new Error(`RPC chain ${chainId} does not match configured chain ${config.chainId}`);
+
+// Upgrade preflight is mandatory and runs before ScheduleUpgrade can print a Safe
+// transaction. It validates the compiler-backed baseline, the candidate's deployed
+// bytecode, and the UUPS UUID. A Safe signature must never be collected for a target
+// that has not passed these checks.
+execFileSync("pnpm", ["check:storage"], { stdio: "inherit", env: process.env });
+const candidateCode = execFileSync("cast", ["code", process.env.UPGRADE_IMPLEMENTATION!, "--rpc-url", rpc], { encoding: "utf8" }).trim();
+if (!candidateCode || candidateCode === "0x") throw new Error("Upgrade implementation has no deployed bytecode");
+const uuid = execFileSync("cast", ["call", process.env.UPGRADE_IMPLEMENTATION!, "proxiableUUID()(bytes32)", "--rpc-url", rpc], { encoding: "utf8" }).trim().toLowerCase();
+const expectedUuid = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
+if (uuid !== expectedUuid) throw new Error(`Upgrade implementation returned incompatible UUPS UUID: ${uuid}`);
+if (process.env.UPGRADE_LAYOUT_HASH && process.env.UPGRADE_LAYOUT_HASH !== hash) {
+  throw new Error(`Candidate storage layout hash is not compatible with the approved baseline: ${process.env.UPGRADE_LAYOUT_HASH}`);
+}
+if (!process.env.UPGRADE_LAYOUT_HASH) throw new Error(`UPGRADE_LAYOUT_HASH is required and must equal ${hash}`);
 const args = ["script", "script/ScheduleUpgrade.s.sol:ScheduleUpgrade", "--rpc-url", rpc];
 // Build mode is deliberately default. Execution requires collected Safe signatures and an
 // explicit relayer approval; no deployer/proposer private key can bypass the Safe threshold.
