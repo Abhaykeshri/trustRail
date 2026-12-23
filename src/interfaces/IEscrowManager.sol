@@ -37,6 +37,7 @@ interface IEscrowManager {
         uint256 netAmount;
         uint256 feeBps;
         uint256 fiatMinorUnits;
+        bytes3 fiatCurrency;
         uint256 priceNumerator;
         uint256 priceDenominator;
         uint256 listingRevision;
@@ -81,6 +82,7 @@ interface IEscrowManager {
         bytes32 quoteHash;
         address treasury;
         uint256 feeBps;
+        bytes3 fiatCurrency;
     }
 
     /// @notice Emitted after exact token custody is credited to an account.

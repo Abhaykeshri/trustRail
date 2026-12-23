@@ -9,10 +9,16 @@ import { IERC20Metadata } from "@openzeppelin/contracts/token/ERC20/extensions/I
 /// @dev The test is a no-op when FOUNDRY_FORK_URL is absent, but configured fork runs fail closed.
 contract EscrowManagerForkTest is Test {
     /// @notice Checks deployed code, six decimals, and non-zero supply for both fork assets.
+    /// @dev A missing RPC is an explicit skipped test, never a passing no-op. `FORK_BLOCK` pins
+    /// the state used by CI so metadata assertions are reproducible.
     function testForkStablecoinContractsHaveExpectedMetadata() public {
         string memory rpc = vm.envOr("FOUNDRY_FORK_URL", string(""));
-        if (bytes(rpc).length == 0) return;
-        vm.createSelectFork(rpc);
+        if (bytes(rpc).length == 0) {
+            vm.skip(true, "FOUNDRY_FORK_URL is not configured");
+        }
+        uint256 blockNumber = vm.envOr("FORK_BLOCK", uint256(0));
+        if (blockNumber == 0) vm.createSelectFork(rpc);
+        else vm.createSelectFork(rpc, blockNumber);
         address usdt = vm.envOr("FORK_USDT", address(0));
         address usdc = vm.envOr("FORK_USDC", address(0));
         require(usdt != address(0) && usdc != address(0), "FORK_USDT/FORK_USDC required");

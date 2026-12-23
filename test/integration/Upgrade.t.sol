@@ -26,20 +26,27 @@ contract UpgradeTest is Test {
         assets[0] = address(token);
         uint8[] memory decimals = new uint8[](1);
         decimals[0] = 6;
+        uint256[] memory maxWalletExposures = new uint256[](1);
+        maxWalletExposures[0] = 1_000_000_000;
+        uint256[] memory maxActiveOrders = new uint256[](1);
+        maxActiveOrders[0] = 16;
         bytes memory init = abi.encodeCall(
             EscrowManager.initialize,
-            (
-                address(this),
-                address(this),
-                address(this),
-                address(this),
-                address(this),
-                200,
-                200,
-                1800,
-                assets,
-                decimals
-            )
+            EscrowManager.InitializationConfig({
+                admin: address(this),
+                guardian: address(this),
+                admissionAuthority: address(this),
+                disputeAuthority: address(0xBEEF),
+                disputeAuthorityBackup: address(this),
+                treasury: address(this),
+                feeBps: 200,
+                maxFeeBps: 200,
+                expiration: 1800,
+                assets: assets,
+                decimals: decimals,
+                maxWalletExposures: maxWalletExposures,
+                maxActiveOrders: maxActiveOrders
+            })
         );
         EscrowManager proxy = EscrowManager(address(new ERC1967Proxy(address(implementation), init)));
         token.mint(address(this), 1_000_000);
@@ -71,20 +78,27 @@ contract UpgradeTest is Test {
         assets[0] = address(token);
         uint8[] memory decimals = new uint8[](1);
         decimals[0] = 6;
+        uint256[] memory maxWalletExposures = new uint256[](1);
+        maxWalletExposures[0] = 1_000_000_000;
+        uint256[] memory maxActiveOrders = new uint256[](1);
+        maxActiveOrders[0] = 16;
         bytes memory init = abi.encodeCall(
             EscrowManager.initialize,
-            (
-                address(timelock),
-                address(this),
-                address(this),
-                address(this),
-                address(this),
-                200,
-                200,
-                1800,
-                assets,
-                decimals
-            )
+            EscrowManager.InitializationConfig({
+                admin: address(timelock),
+                guardian: address(this),
+                admissionAuthority: address(this),
+                disputeAuthority: address(0xBEEF),
+                disputeAuthorityBackup: address(this),
+                treasury: address(this),
+                feeBps: 200,
+                maxFeeBps: 200,
+                expiration: 1800,
+                assets: assets,
+                decimals: decimals,
+                maxWalletExposures: maxWalletExposures,
+                maxActiveOrders: maxActiveOrders
+            })
         );
         EscrowManager proxy = EscrowManager(address(new ERC1967Proxy(address(implementation), init)));
         bytes memory data = abi.encodeCall(EscrowManager.setFeeBps, (100));

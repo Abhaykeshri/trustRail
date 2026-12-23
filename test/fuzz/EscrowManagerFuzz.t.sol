@@ -22,18 +22,25 @@ contract EscrowManagerFuzzTest is Test {
         EscrowManager implementation = new EscrowManager();
         address[] memory assets = new address[](0);
         uint8[] memory decimals = new uint8[](0);
+        uint256[] memory maxWalletExposures = new uint256[](0);
+        uint256[] memory maxActiveOrders = new uint256[](0);
         vm.expectRevert();
         implementation.initialize(
-            address(this),
-            address(this),
-            address(this),
-            address(this),
-            address(this),
-            200,
-            200,
-            1800,
-            assets,
-            decimals
+            EscrowManager.InitializationConfig({
+                admin: address(this),
+                guardian: address(this),
+                admissionAuthority: address(this),
+                disputeAuthority: address(this),
+                disputeAuthorityBackup: address(this),
+                treasury: address(this),
+                feeBps: 200,
+                maxFeeBps: 200,
+                expiration: 1800,
+                assets: assets,
+                decimals: decimals,
+                maxWalletExposures: maxWalletExposures,
+                maxActiveOrders: maxActiveOrders
+            })
         );
     }
 }

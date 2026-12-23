@@ -8,7 +8,11 @@ const lineFound = numbers("LF").reduce((a, b) => a + b, 0);
 const lineHit = numbers("LH").reduce((a, b) => a + b, 0);
 const branchFound = numbers("BRF").reduce((a, b) => a + b, 0);
 const branchHit = numbers("BRH").reduce((a, b) => a + b, 0);
+const functionFound = numbers("FNF").reduce((a, b) => a + b, 0);
+const functionHit = numbers("FNH").reduce((a, b) => a + b, 0);
 const line = lineHit / lineFound;
 const branch = branchHit / branchFound;
-console.log(`Core line ${(line * 100).toFixed(2)}%, branch ${(branch * 100).toFixed(2)}%`);
-if (line < 0.95 || branch < 0.90) throw new Error("Coverage threshold failed");
+console.log(`Core line ${(line * 100).toFixed(2)}%, branch ${(branch * 100).toFixed(2)}%, functions ${functionHit}/${functionFound}`);
+if (line < 0.98 || branch < 0.95 || functionHit !== functionFound) {
+  throw new Error("Coverage threshold failed: core requires 98% lines, 95% branches, and 100% functions");
+}

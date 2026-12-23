@@ -7,6 +7,7 @@ import { EscrowManager } from "../../src/EscrowManager.sol";
 import { MockStablecoin } from "../../src/mocks/MockStablecoin.sol";
 import { MaliciousStablecoin, ShortTransferFromStablecoin } from "../../src/mocks/MaliciousStablecoin.sol";
 import { IEscrowManager } from "../../src/interfaces/IEscrowManager.sol";
+import { QuoteHash } from "../../src/libraries/QuoteHash.sol";
 
 /// @title TrustRail escrow unit tests
 /// @notice Covers positive, negative, boundary, signature, accounting, and lifecycle behavior.
@@ -26,7 +27,7 @@ contract EscrowManagerTest is Test {
     MockStablecoin token;
     EscrowManager escrow;
     bytes32 constant QUOTE_TYPEHASH = keccak256(
-        "Quote(bytes32 orderId,address buyer,address seller,address asset,uint256 netAmount,uint256 feeBps,uint256 fiatMinorUnits,uint256 priceNumerator,uint256 priceDenominator,uint256 listingRevision,bytes32 offerId,uint256 offerVersion,uint256 nonce,uint256 validUntil)"
+        "Quote(bytes32 orderId,address buyer,address seller,address asset,uint256 netAmount,uint256 feeBps,uint256 fiatMinorUnits,bytes3 fiatCurrency,uint256 priceNumerator,uint256 priceDenominator,uint256 listingRevision,bytes32 offerId,uint256 offerVersion,uint256 nonce,uint256 validUntil)"
     );
     bytes32 constant PERMIT_TYPEHASH = keccak256(
         "AdmissionPermit(bytes32 orderId,bytes32 quoteHash,address wallet,address counterparty,address asset,uint256 netAmount,uint256 feeBps,uint256 policyVersion,uint256 epoch,uint256 nonce,uint256 validUntil)"
@@ -49,20 +50,27 @@ contract EscrowManagerTest is Test {
         assets[0] = address(token);
         uint8[] memory decimals = new uint8[](1);
         decimals[0] = 6;
+        uint256[] memory maxWalletExposures = new uint256[](1);
+        maxWalletExposures[0] = 1_000_000_000;
+        uint256[] memory maxActiveOrders = new uint256[](1);
+        maxActiveOrders[0] = 16;
         bytes memory init = abi.encodeCall(
             EscrowManager.initialize,
-            (
-                address(this),
-                address(this),
-                admission,
-                address(this),
-                treasury,
-                200,
-                200,
-                1800,
-                assets,
-                decimals
-            )
+            EscrowManager.InitializationConfig({
+                admin: address(this),
+                guardian: address(this),
+                admissionAuthority: admission,
+                disputeAuthority: address(this),
+                disputeAuthorityBackup: address(0xD2),
+                treasury: treasury,
+                feeBps: 200,
+                maxFeeBps: 200,
+                expiration: 1800,
+                assets: assets,
+                decimals: decimals,
+                maxWalletExposures: maxWalletExposures,
+                maxActiveOrders: maxActiveOrders
+            })
         );
         escrow = EscrowManager(address(new ERC1967Proxy(address(implementation), init)));
         vm.startPrank(admission);
@@ -401,42 +409,153 @@ contract EscrowManagerTest is Test {
         EscrowManager implementation = new EscrowManager();
         address[] memory assets = new address[](0);
         uint8[] memory decimals = new uint8[](0);
+        uint256[] memory maxWalletExposures = new uint256[](0);
+        uint256[] memory maxActiveOrders = new uint256[](0);
         vm.expectRevert();
         new ERC1967Proxy(
             address(new EscrowManager()),
             abi.encodeCall(
                 EscrowManager.initialize,
-                (
-                    address(0),
-                    address(this),
-                    address(this),
-                    address(this),
-                    address(this),
-                    0,
-                    200,
-                    1800,
-                    assets,
-                    decimals
-                )
+                EscrowManager.InitializationConfig({
+                    admin: address(0),
+                    guardian: address(this),
+                    admissionAuthority: address(this),
+                    disputeAuthority: address(this),
+                    disputeAuthorityBackup: address(this),
+                    treasury: address(this),
+                    feeBps: 0,
+                    maxFeeBps: 200,
+                    expiration: 1800,
+                    assets: assets,
+                    decimals: decimals,
+                    maxWalletExposures: maxWalletExposures,
+                    maxActiveOrders: maxActiveOrders
+                })
             )
         );
         vm.expectRevert();
         implementation.initialize(
-            address(this),
-            address(this),
-            address(this),
-            address(this),
-            address(this),
-            1,
-            200,
-            1800,
-            assets,
-            decimals
+            EscrowManager.InitializationConfig({
+                admin: address(this),
+                guardian: address(this),
+                admissionAuthority: address(this),
+                disputeAuthority: address(this),
+                disputeAuthorityBackup: address(this),
+                treasury: address(this),
+                feeBps: 1,
+                maxFeeBps: 200,
+                expiration: 1800,
+                assets: assets,
+                decimals: decimals,
+                maxWalletExposures: maxWalletExposures,
+                maxActiveOrders: maxActiveOrders
+            })
         );
         vm.expectRevert();
         escrow.setAsset(address(token), 18, true, 1, 1);
         vm.expectRevert();
         escrow.setAsset(address(0), 6, true, 1, 1);
+    }
+
+    /// @notice Exercises every initializer rejection branch so release coverage includes the
+    /// deployment safety boundary, not only successful proxy initialization.
+    function testInitializerRejectsEveryInvalidConfiguration() public {
+        EscrowManager.InitializationConfig memory c = _validInitializationConfig();
+        c.admin = address(0);
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.guardian = address(0);
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.admissionAuthority = address(0);
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.disputeAuthority = address(0);
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.disputeAuthorityBackup = address(0);
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.disputeAuthorityBackup = c.disputeAuthority;
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.treasury = address(0);
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.expiration = 0;
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.expiration = 1801;
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.feeBps = 201;
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.maxFeeBps = 201;
+        _expectInvalidInitialization(c);
+
+        c = _validInitializationConfig();
+        c.assets = _one(address(token));
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.decimals = _oneUint8(6);
+        c.maxWalletExposures = new uint256[](1);
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.maxActiveOrders = _oneUint256(1);
+        _expectInvalidInitialization(c);
+        c = _validInitializationConfig();
+        c.assets = _one(address(token));
+        c.decimals = _oneUint8(6);
+        c.maxWalletExposures = _oneUint256(0);
+        c.maxActiveOrders = _oneUint256(1);
+        _expectInvalidInitialization(c);
+        c.maxWalletExposures[0] = type(uint256).max;
+        _expectInvalidInitialization(c);
+    }
+
+    /// @notice Covers the zero-, three-, and two-decimal currency precision paths.
+    function testCurrencyPrecisionPathsAreAcceptedAndBound() public {
+        vm.prank(seller);
+        escrow.deposit(address(token), 100_000);
+        IEscrowManager.Quote memory jpy = _quote(bytes32("JPY"), 10_000, 801, bytes32("jpy"));
+        jpy.fiatCurrency = bytes3("JPY");
+        _lock(
+            jpy.orderId,
+            jpy,
+            _permit(jpy.orderId, buyer, seller, 801, 10_000),
+            "",
+            _permit(jpy.orderId, seller, buyer, 802, 10_000),
+            "",
+            _sign(sellerKey, _digest(_quoteHash(jpy)))
+        );
+        IEscrowManager.Quote memory bhd = _quote(bytes32("BHD"), 10_000, 803, bytes32("bhd"));
+        bhd.fiatCurrency = bytes3("BHD");
+        _lock(
+            bhd.orderId,
+            bhd,
+            _permit(bhd.orderId, buyer, seller, 803, 10_000),
+            "",
+            _permit(bhd.orderId, seller, buyer, 804, 10_000),
+            "",
+            _sign(sellerKey, _digest(_quoteHash(bhd)))
+        );
+        bytes3[5] memory currencies =
+            [bytes3("AUD"), bytes3("HKD"), bytes3("MXN"), bytes3("SEK"), bytes3("THB")];
+        for (uint256 i; i < currencies.length; ++i) {
+            IEscrowManager.Quote memory q =
+                _quote(bytes32(uint256(900 + i)), 10_000, 810 + i, bytes32(uint256(910 + i)));
+            q.fiatCurrency = currencies[i];
+            _lock(
+                q.orderId,
+                q,
+                _permit(q.orderId, buyer, seller, 810 + i, 10_000),
+                "",
+                _permit(q.orderId, seller, buyer, 820 + i, 10_000),
+                "",
+                _sign(sellerKey, _digest(_quoteHash(q)))
+            );
+        }
     }
 
     /// @notice Validates malformed quotes, expiry, and exposure cap enforcement.
@@ -479,6 +598,47 @@ contract EscrowManagerTest is Test {
         );
     }
 
+    function _validInitializationConfig()
+        internal
+        view
+        returns (EscrowManager.InitializationConfig memory c)
+    {
+        c.admin = address(this);
+        c.guardian = address(this);
+        c.admissionAuthority = admission;
+        c.disputeAuthority = disputeOne;
+        c.disputeAuthorityBackup = disputeTwo;
+        c.treasury = treasury;
+        c.feeBps = 200;
+        c.maxFeeBps = 200;
+        c.expiration = 1800;
+        c.assets = new address[](0);
+        c.decimals = new uint8[](0);
+        c.maxWalletExposures = new uint256[](0);
+        c.maxActiveOrders = new uint256[](0);
+    }
+
+    function _expectInvalidInitialization(EscrowManager.InitializationConfig memory c) internal {
+        EscrowManager implementation = new EscrowManager();
+        vm.expectRevert();
+        new ERC1967Proxy(address(implementation), abi.encodeCall(EscrowManager.initialize, (c)));
+    }
+
+    function _one(address value) internal pure returns (address[] memory values) {
+        values = new address[](1);
+        values[0] = value;
+    }
+
+    function _oneUint8(uint8 value) internal pure returns (uint8[] memory values) {
+        values = new uint8[](1);
+        values[0] = value;
+    }
+
+    function _oneUint256(uint256 value) internal pure returns (uint256[] memory values) {
+        values = new uint256[](1);
+        values[0] = value;
+    }
+
     /// @notice Validates pause recovery and read-only policy/accounting views.
     function testPauseCanBeReversedAndViewsAreCallable() public {
         escrow.pauseNewExposure();
@@ -497,6 +657,27 @@ contract EscrowManagerTest is Test {
     function testInvalidPaymentAndDisputeSignaturesRevert() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
+        bytes32 admissionId = keccak256("invalid-admission-signature");
+        IEscrowManager.Quote memory admissionQuote =
+            _quote(admissionId, 1_000_000, 40, keccak256("invalid-admission"));
+        IEscrowManager.AdmissionPermit memory admissionBuyer =
+            _permit(admissionId, buyer, seller, 40, 1_000_000);
+        IEscrowManager.AdmissionPermit memory admissionSeller =
+            _permit(admissionId, seller, buyer, 41, 1_000_000);
+        bytes32 admissionQuoteHash = _digest(_quoteHash(admissionQuote));
+        admissionBuyer.quoteHash = admissionQuoteHash;
+        admissionSeller.quoteHash = admissionQuoteHash;
+        vm.expectRevert();
+        escrow.lockOrder(
+            admissionId,
+            admissionQuote,
+            admissionBuyer,
+            "bad-admission-signature",
+            admissionSeller,
+            "bad-admission-signature",
+            _sign(buyerKey, admissionQuoteHash),
+            _sign(sellerKey, admissionQuoteHash)
+        );
         bytes32 id = keccak256("invalid-dispute");
         IEscrowManager.Quote memory q = _quote(id, 100_000_000, 41, keccak256("invalid"));
         IEscrowManager.AdmissionPermit memory bp = _permit(id, buyer, seller, 41, 100_000_000);
@@ -643,24 +824,22 @@ contract EscrowManagerTest is Test {
     }
 
     function _quoteHash(IEscrowManager.Quote memory q) internal pure returns (bytes32) {
-        return keccak256(
-            abi.encode(
-                QUOTE_TYPEHASH,
-                q.orderId,
-                q.buyer,
-                q.seller,
-                q.asset,
-                q.netAmount,
-                q.feeBps,
-                q.fiatMinorUnits,
-                q.priceNumerator,
-                q.priceDenominator,
-                q.listingRevision,
-                q.offerId,
-                q.offerVersion,
-                q.nonce,
-                q.validUntil
-            )
+        return QuoteHash.quoteStructHash(
+            q.orderId,
+            q.buyer,
+            q.seller,
+            q.asset,
+            q.netAmount,
+            q.feeBps,
+            q.fiatMinorUnits,
+            q.fiatCurrency,
+            q.priceNumerator,
+            q.priceDenominator,
+            q.listingRevision,
+            q.offerId,
+            q.offerVersion,
+            q.nonce,
+            q.validUntil
         );
     }
 
@@ -677,6 +856,7 @@ contract EscrowManagerTest is Test {
             amount,
             200,
             1,
+            bytes3("USD"),
             1,
             1,
             1,

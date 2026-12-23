@@ -23,12 +23,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: forge fmt --check
-      - run: forge build --sizes
-      - run: forge test -vvv
-      - run: forge test --match-path "test/invariant/*" --invariant-depth 32
+      - run: FOUNDRY_PROFILE=ci forge build --sizes
+      - run: FOUNDRY_PROFILE=ci forge test -vvv
+      - run: FOUNDRY_PROFILE=ci forge test --match-path "test/invariant/*" --invariant-runs 1024 --invariant-depth 128
+      - run: FOUNDRY_PROFILE=ci forge test --match-path "test/fuzz/*" --fuzz-runs 10000
       - run: forge test --match-path "test/fork/*"
       - run: pnpm exec tsc --noEmit
-      - run: forge coverage --ir-minimum --invariant-depth 32 --report lcov
+      - run: forge coverage --ir-minimum --invariant-runs 1024 --invariant-depth 128 --report lcov
       - run: pnpm check:coverage
       - run: pnpm check:abi
       - run: STORAGE_LAYOUT_HASH=$(cat docs/storage-layout.sha256) pnpm check:storage

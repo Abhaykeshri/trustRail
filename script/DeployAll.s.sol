@@ -28,6 +28,7 @@ contract DeployAll is Script {
         address guardian = vm.envAddress("GUARDIAN_ADDRESS");
         address admissionAuthority = vm.envAddress("ADMISSION_AUTHORITY");
         address disputeAuthority = vm.envAddress("DISPUTE_AUTHORITY");
+        address disputeAuthorityBackup = vm.envAddress("DISPUTE_AUTHORITY_BACKUP");
         address treasury = vm.envAddress("TREASURY_ADDRESS");
         address tokenA = vm.envAddress("TOKEN_USDT");
         address tokenB = vm.envAddress("TOKEN_USDC");
@@ -37,9 +38,14 @@ contract DeployAll is Script {
         uint256 expiration = vm.envUint("ORDER_EXPIRATION");
         uint8 tokenADecimals = uint8(vm.envUint("TOKEN_USDT_DECIMALS"));
         uint8 tokenBDecimals = uint8(vm.envUint("TOKEN_USDC_DECIMALS"));
+        uint256 tokenAMaxExposure = vm.envUint("TOKEN_USDT_MAX_EXPOSURE");
+        uint256 tokenBMaxExposure = vm.envUint("TOKEN_USDC_MAX_EXPOSURE");
+        uint256 tokenAMaxOrders = vm.envUint("TOKEN_USDT_MAX_ACTIVE_ORDERS");
+        uint256 tokenBMaxOrders = vm.envUint("TOKEN_USDC_MAX_ACTIVE_ORDERS");
         require(
             multisig != address(0) && guardian != address(0) && admissionAuthority != address(0)
-                && disputeAuthority != address(0) && treasury != address(0),
+                && disputeAuthority != address(0) && disputeAuthorityBackup != address(0)
+                && disputeAuthority != disputeAuthorityBackup && treasury != address(0),
             "zero governance address"
         );
         require(multisig.code.length != 0, "governance is not a contract");
@@ -72,20 +78,33 @@ contract DeployAll is Script {
         uint8[] memory decimals = new uint8[](2);
         decimals[0] = tokenADecimals;
         decimals[1] = tokenBDecimals;
+        uint256[] memory maxExposures = new uint256[](2);
+        maxExposures[0] = tokenAMaxExposure;
+        maxExposures[1] = tokenBMaxExposure;
+        uint256[] memory maxOrders = new uint256[](2);
+        maxOrders[0] = tokenAMaxOrders;
+        maxOrders[1] = tokenBMaxOrders;
+        require(
+            tokenAMaxExposure > 0 && tokenBMaxExposure > 0 && tokenAMaxOrders > 0 && tokenBMaxOrders > 0,
+            "invalid exposure limits"
+        );
         bytes memory init = abi.encodeCall(
             EscrowManager.initialize,
-            (
-                address(controller),
-                guardian,
-                admissionAuthority,
-                disputeAuthority,
-                treasury,
-                defaultFeeBps,
-                maxFeeBps,
-                expiration,
-                assets,
-                decimals
-            )
+            EscrowManager.InitializationConfig({
+                admin: address(controller),
+                guardian: guardian,
+                admissionAuthority: admissionAuthority,
+                disputeAuthority: disputeAuthority,
+                disputeAuthorityBackup: disputeAuthorityBackup,
+                treasury: treasury,
+                feeBps: defaultFeeBps,
+                maxFeeBps: maxFeeBps,
+                expiration: expiration,
+                assets: assets,
+                decimals: decimals,
+                maxWalletExposures: maxExposures,
+                maxActiveOrders: maxOrders
+            })
         );
         ERC1967Proxy deployed = new ERC1967Proxy(address(impl), init);
         vm.stopBroadcast();

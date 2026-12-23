@@ -75,6 +75,25 @@ contract EscrowManager is
         uint256 count;
     }
 
+    /// @notice Complete one-time proxy initialization payload.
+    /// @dev Grouping initialization values in calldata keeps the initializer auditable and
+    /// compatible with non-via-IR coverage builds without changing protocol behavior.
+    struct InitializationConfig {
+        address admin;
+        address guardian;
+        address admissionAuthority;
+        address disputeAuthority;
+        address disputeAuthorityBackup;
+        address treasury;
+        uint256 feeBps;
+        uint256 maxFeeBps;
+        uint256 expiration;
+        address[] assets;
+        uint8[] decimals;
+        uint256[] maxWalletExposures;
+        uint256[] maxActiveOrders;
+    }
+
     /// @notice Namespaced state layout kept stable across UUPS implementations.
     /// @dev Append-only changes are required. Replay mappings cover admission permits, quotes,
     /// offer identities, and dispute resolutions independently.
@@ -102,7 +121,9 @@ contract EscrowManager is
     bytes32 private constant STORAGE_LOCATION =
         0x6df62c4d31e7a87eec7bc7f3a0ce3b2a43d1c1b82bf42d2d3cb4f6f4d68a8a00;
 
-    /// @dev Returns the protocol's ERC-7201-style namespaced storage slot.
+    /// @custom:storage-location erc7201:trustrail.legacy.storage
+    /// @dev The legacy slot is retained for proxy compatibility. The storage validator compares
+    /// the complete layout and rejects reordering, deletion, type changes, and namespace drift.
     function _getLayout() private pure returns (Layout storage l) {
         assembly { l.slot := STORAGE_LOCATION }
     }
@@ -135,6 +156,8 @@ contract EscrowManager is
     error FeeOutOfBounds();
     /// @notice An ERC-20 transfer changed balances by an amount different from requested.
     error ExactTransferRequired();
+    /// @notice The quote uses an unsupported or malformed ISO 4217 currency code.
+    error UnsupportedCurrency();
 
     /// @dev Locks the implementation contract so initialization can occur only through a proxy.
     constructor() {
@@ -144,54 +167,57 @@ contract EscrowManager is
     /// @notice Initializes the proxy, roles, EIP-712 domain, fee policy, and supported assets.
     /// @dev The admin is normally the Timelock; the deployment script validates governance before
     /// calling this function. Asset decimals are checked against token metadata.
-    /// @param admin Administrator and UUPS upgrader, normally the Timelock.
-    /// @param guardian Emergency guardian allowed to pause new exposure.
-    /// @param admissionAuthority Admission role and initial EIP-712 permit signer.
-    /// @param disputeAuthority Role whose two distinct signatures settle disputes.
-    /// @param treasury_ Initial fee recipient.
-    /// @param feeBps_ Initial developer platform fee in basis points.
-    /// @param maxFeeBps_ Maximum configurable platform fee.
-    /// @param expiration_ Order lock duration, bounded by `MAX_ORDER_EXPIRATION`.
-    /// @param assets_ Initial supported token addresses.
-    /// @param decimals_ Expected decimals for each initial asset.
-    function initialize(
-        address admin,
-        address guardian,
-        address admissionAuthority,
-        address disputeAuthority,
-        address treasury_,
-        uint256 feeBps_,
-        uint256 maxFeeBps_,
-        uint256 expiration_,
-        address[] calldata assets_,
-        uint8[] calldata decimals_
-    ) external initializer {
+    /// @param config Administrator, authorities, fee policy, supported assets, and finite caps.
+    function initialize(InitializationConfig calldata config) external initializer {
         if (
-            admin == address(0) || guardian == address(0) || admissionAuthority == address(0)
-                || disputeAuthority == address(0) || treasury_ == address(0)
-                || assets_.length != decimals_.length || expiration_ == 0
-                || expiration_ > MAX_ORDER_EXPIRATION || feeBps_ > maxFeeBps_ || maxFeeBps_ > 2_00
+            config.admin == address(0) || config.guardian == address(0)
+                || config.admissionAuthority == address(0)
+        ) {
+            revert InvalidAddress();
+        }
+        if (
+            config.disputeAuthority == address(0) || config.disputeAuthorityBackup == address(0)
+                || config.disputeAuthority == config.disputeAuthorityBackup || config.treasury == address(0)
         ) revert InvalidAddress();
+        if (
+            config.assets.length != config.decimals.length
+                || config.assets.length != config.maxWalletExposures.length
+        ) {
+            revert InvalidAddress();
+        }
+        if (config.assets.length != config.maxActiveOrders.length) revert InvalidAddress();
+        if (config.expiration == 0 || config.expiration > MAX_ORDER_EXPIRATION) revert InvalidAddress();
+        if (config.feeBps > config.maxFeeBps || config.maxFeeBps > 2_00) revert InvalidAddress();
         __AccessControl_init();
         __EIP712_init("TrustRail", "1");
         __UUPSUpgradeable_init();
         __ReentrancyGuard_init();
-        _grantRole(DEFAULT_ADMIN_ROLE, admin);
-        _grantRole(UPGRADER_ROLE, admin);
-        _grantRole(GUARDIAN_ROLE, guardian);
-        _grantRole(ADMISSION_ROLE, admissionAuthority);
-        _grantRole(DISPUTE_ROLE, disputeAuthority);
+        _grantRole(DEFAULT_ADMIN_ROLE, config.admin);
+        _grantRole(UPGRADER_ROLE, config.admin);
+        _grantRole(GUARDIAN_ROLE, config.guardian);
+        _grantRole(ADMISSION_ROLE, config.admissionAuthority);
+        _grantRole(DISPUTE_ROLE, config.disputeAuthority);
+        _grantRole(DISPUTE_ROLE, config.disputeAuthorityBackup);
         Layout storage l = _getLayout();
-        l.treasury = treasury_;
-        l.feeBps = feeBps_;
-        l.maxFeeBps = maxFeeBps_;
-        l.orderExpiration = expiration_;
+        l.treasury = config.treasury;
+        l.feeBps = config.feeBps;
+        l.maxFeeBps = config.maxFeeBps;
+        l.orderExpiration = config.expiration;
         l.admissionVersion = 1;
-        l.admissionSigner = admissionAuthority;
-        for (uint256 i; i < assets_.length; ++i) {
-            _setAsset(assets_[i], decimals_[i], true, type(uint256).max, type(uint256).max);
+        l.admissionSigner = config.admissionAuthority;
+        for (uint256 i; i < config.assets.length; ++i) {
+            if (config.maxWalletExposures[i] == 0 || config.maxWalletExposures[i] == type(uint256).max) {
+                revert InvalidAmount();
+            }
+            _setAsset(
+                config.assets[i],
+                config.decimals[i],
+                true,
+                config.maxWalletExposures[i],
+                config.maxActiveOrders[i]
+            );
         }
-        emit FeeUpdated(0, feeBps_, treasury_);
+        emit FeeUpdated(0, config.feeBps, config.treasury);
     }
 
     /// @dev Restricts UUPS upgrades to the upgrade role, which should be held by Timelock.
@@ -250,7 +276,7 @@ contract EscrowManager is
         if (q.buyer == address(0) || q.seller == address(0) || q.buyer == q.seller || q.netAmount == 0) {
             revert InvalidAmount();
         }
-        AssetConfig memory cfg = _asset(q.asset);
+        _validateCurrency(q.fiatCurrency);
         if (
             q.feeBps != l.feeBps || q.validUntil < block.timestamp || q.priceNumerator == 0
                 || q.priceDenominator == 0 || q.fiatMinorUnits == 0 || q.offerId == bytes32(0)
@@ -259,8 +285,7 @@ contract EscrowManager is
             revert Expired();
         }
         if (q.buyer != buyerPermit.wallet || q.seller != sellerPermit.wallet) revert WrongOrder();
-        bytes32 quoteStruct = QuoteHash.quoteStructHash(q);
-        bytes32 quoteHash = _hashTypedDataV4(quoteStruct);
+        bytes32 quoteHash = _hashTypedDataV4(QuoteHash.quoteStructHash(q));
         _checkPermit(
             buyerPermit, buyerPermitSignature, q.seller, q.asset, q.netAmount, q.feeBps, orderId, quoteHash
         );
@@ -270,6 +295,7 @@ contract EscrowManager is
         if (l.usedQuoteNonces[q.seller][q.nonce] || l.usedOffers[q.seller][q.offerId]) revert Replay();
         if (!_isValidSignature(q.buyer, quoteHash, buyerSignature)) revert InvalidSignature();
         if (!_isValidSignature(q.seller, quoteHash, sellerSignature)) revert InvalidSignature();
+        AssetConfig memory cfg = _asset(q.asset);
         uint256 fee = Math.mulDiv(q.netAmount, q.feeBps, BPS_DENOMINATOR);
         uint256 gross = q.netAmount + fee;
         Balance storage sellerBalance = l.balances[q.seller][q.asset];
@@ -304,7 +330,8 @@ contract EscrowManager is
             0,
             quoteHash,
             l.treasury,
-            q.feeBps
+            q.feeBps,
+            q.fiatCurrency
         );
         emit OrderLocked(
             orderId, q.buyer, q.seller, q.asset, q.netAmount, fee, block.timestamp + l.orderExpiration
@@ -547,6 +574,27 @@ contract EscrowManager is
         if (cfg.decimals == 0 || asset.code.length == 0 || IERC20Metadata(asset).decimals() != cfg.decimals) {
             revert UnsupportedAsset();
         }
+    }
+
+    /// @dev Validates a supported ISO 4217 alphabetic code and returns its minor-unit precision.
+    /// The quote stores the amount in that currency's minor units; the exchange-rate fraction is
+    /// signed as part of the same quote and is never recomputed from mutable external data.
+    function _validateCurrency(bytes3 currency) internal pure returns (uint8 minorUnits) {
+        uint24 code = uint24(currency);
+        if (code == 0x4A5059 || code == 0x4B5257 || code == 0x564E44 || code == 0x434C50 || code == 0x49534B) return 0;
+        if (
+            code == 0x424844 || code == 0x4B5744 || code == 0x4F4D52 || code == 0x4A4F44 || code == 0x544E44
+                || code == 0x4C5944 || code == 0x495144
+        ) return 3;
+        if (
+            code == 0x555344 || code == 0x455552 || code == 0x474250 || code == 0x494E52 || code == 0x414544
+                || code == 0x415544 || code == 0x434144 || code == 0x434846 || code == 0x434E59
+                || code == 0x484B44 || code == 0x534744 || code == 0x4E5A44 || code == 0x42524C
+                || code == 0x4D584E || code == 0x5A4152 || code == 0x545259 || code == 0x525542
+                || code == 0x53454B || code == 0x4E4F4B || code == 0x444B4B || code == 0x504C4E
+                || code == 0x544842 || code == 0x494452
+        ) return 2;
+        revert UnsupportedCurrency();
     }
 
     /// @dev Stores asset configuration after checking address, decimals, and token metadata.

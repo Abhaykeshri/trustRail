@@ -10,7 +10,7 @@ import { IEscrowManager } from "../interfaces/IEscrowManager.sol";
 library QuoteHash {
     /// @notice EIP-712 type hash for the complete accepted trade quote.
     bytes32 internal constant QUOTE_TYPEHASH = keccak256(
-        "Quote(bytes32 orderId,address buyer,address seller,address asset,uint256 netAmount,uint256 feeBps,uint256 fiatMinorUnits,uint256 priceNumerator,uint256 priceDenominator,uint256 listingRevision,bytes32 offerId,uint256 offerVersion,uint256 nonce,uint256 validUntil)"
+        "Quote(bytes32 orderId,address buyer,address seller,address asset,uint256 netAmount,uint256 feeBps,uint256 fiatMinorUnits,bytes3 fiatCurrency,uint256 priceNumerator,uint256 priceDenominator,uint256 listingRevision,bytes32 offerId,uint256 offerVersion,uint256 nonce,uint256 validUntil)"
     );
     /// @notice EIP-712 type hash for an admission permit bound to a quote hash.
     bytes32 internal constant PERMIT_TYPEHASH = keccak256(
@@ -32,6 +32,7 @@ library QuoteHash {
     /// @param netAmount Buyer settlement amount.
     /// @param feeBps Fee in basis points.
     /// @param fiatMinorUnits Off-chain fiat amount.
+    /// @param fiatCurrency ISO 4217 alphabetic currency code, e.g. USD or EUR.
     /// @param priceNumerator Quote price numerator.
     /// @param priceDenominator Quote price denominator.
     /// @param listingRevision Listing revision.
@@ -48,6 +49,7 @@ library QuoteHash {
         uint256 netAmount,
         uint256 feeBps,
         uint256 fiatMinorUnits,
+        bytes3 fiatCurrency,
         uint256 priceNumerator,
         uint256 priceDenominator,
         uint256 listingRevision,
@@ -57,47 +59,48 @@ library QuoteHash {
         uint256 validUntil
     ) internal pure returns (bytes32) {
         return keccak256(
-            abi.encode(
-                QUOTE_TYPEHASH,
-                orderId,
-                buyer,
-                seller,
-                asset,
-                netAmount,
-                feeBps,
-                fiatMinorUnits,
-                priceNumerator,
-                priceDenominator,
-                listingRevision,
-                offerId,
-                offerVersion,
-                nonce,
-                validUntil
+            bytes.concat(
+                abi.encode(QUOTE_TYPEHASH, orderId, buyer, seller, asset, netAmount, feeBps, fiatMinorUnits),
+                abi.encode(
+                    fiatCurrency,
+                    priceNumerator,
+                    priceDenominator,
+                    listingRevision,
+                    offerId,
+                    offerVersion,
+                    nonce,
+                    validUntil
+                )
             )
         );
     }
 
-    /// @notice Hashes a calldata quote without changing its field ordering.
+    /// @notice Hashes an in-memory quote using the same canonical EIP-712 layout.
     /// @param quote Complete trade quote.
     /// @return structHash EIP-712 quote struct hash.
-    function quoteStructHash(IEscrowManager.Quote calldata quote) internal pure returns (bytes32) {
+    function quoteStructHash(IEscrowManager.Quote memory quote) internal pure returns (bytes32) {
         return keccak256(
-            abi.encode(
-                QUOTE_TYPEHASH,
-                quote.orderId,
-                quote.buyer,
-                quote.seller,
-                quote.asset,
-                quote.netAmount,
-                quote.feeBps,
-                quote.fiatMinorUnits,
-                quote.priceNumerator,
-                quote.priceDenominator,
-                quote.listingRevision,
-                quote.offerId,
-                quote.offerVersion,
-                quote.nonce,
-                quote.validUntil
+            bytes.concat(
+                abi.encode(
+                    QUOTE_TYPEHASH,
+                    quote.orderId,
+                    quote.buyer,
+                    quote.seller,
+                    quote.asset,
+                    quote.netAmount,
+                    quote.feeBps,
+                    quote.fiatMinorUnits
+                ),
+                abi.encode(
+                    quote.fiatCurrency,
+                    quote.priceNumerator,
+                    quote.priceDenominator,
+                    quote.listingRevision,
+                    quote.offerId,
+                    quote.offerVersion,
+                    quote.nonce,
+                    quote.validUntil
+                )
             )
         );
     }

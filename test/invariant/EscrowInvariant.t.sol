@@ -2,10 +2,12 @@
 pragma solidity ^0.8.25;
 
 import { Test } from "forge-std/Test.sol";
+import { StdInvariant } from "forge-std/StdInvariant.sol";
 import { MockStablecoin } from "../../src/mocks/MockStablecoin.sol";
 import { EscrowManager } from "../../src/EscrowManager.sol";
 import { ERC1967Proxy } from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import { IEscrowManager } from "../../src/interfaces/IEscrowManager.sol";
+import { QuoteHash } from "../../src/libraries/QuoteHash.sol";
 
 /// @title Stateful TrustRail lifecycle handler
 /// @notice Drives multiple actors, assets, and terminal order paths for invariant testing.
@@ -31,7 +33,7 @@ contract EscrowInvariantHandler is Test {
     uint256 public successfulCancellations;
 
     bytes32 constant QUOTE_TYPEHASH = keccak256(
-        "Quote(bytes32 orderId,address buyer,address seller,address asset,uint256 netAmount,uint256 feeBps,uint256 fiatMinorUnits,uint256 priceNumerator,uint256 priceDenominator,uint256 listingRevision,bytes32 offerId,uint256 offerVersion,uint256 nonce,uint256 validUntil)"
+        "Quote(bytes32 orderId,address buyer,address seller,address asset,uint256 netAmount,uint256 feeBps,uint256 fiatMinorUnits,bytes3 fiatCurrency,uint256 priceNumerator,uint256 priceDenominator,uint256 listingRevision,bytes32 offerId,uint256 offerVersion,uint256 nonce,uint256 validUntil)"
     );
     bytes32 constant PERMIT_TYPEHASH = keccak256(
         "AdmissionPermit(bytes32 orderId,bytes32 quoteHash,address wallet,address counterparty,address asset,uint256 netAmount,uint256 feeBps,uint256 policyVersion,uint256 epoch,uint256 nonce,uint256 validUntil)"
@@ -91,6 +93,7 @@ contract EscrowInvariantHandler is Test {
             amount,
             200,
             1,
+            bytes3("USD"),
             1,
             1,
             1,
@@ -240,24 +243,22 @@ contract EscrowInvariantHandler is Test {
     }
 
     function _quoteHash(IEscrowManager.Quote memory q) internal pure returns (bytes32) {
-        return keccak256(
-            abi.encode(
-                QUOTE_TYPEHASH,
-                q.orderId,
-                q.buyer,
-                q.seller,
-                q.asset,
-                q.netAmount,
-                q.feeBps,
-                q.fiatMinorUnits,
-                q.priceNumerator,
-                q.priceDenominator,
-                q.listingRevision,
-                q.offerId,
-                q.offerVersion,
-                q.nonce,
-                q.validUntil
-            )
+        return QuoteHash.quoteStructHash(
+            q.orderId,
+            q.buyer,
+            q.seller,
+            q.asset,
+            q.netAmount,
+            q.feeBps,
+            q.fiatMinorUnits,
+            q.fiatCurrency,
+            q.priceNumerator,
+            q.priceDenominator,
+            q.listingRevision,
+            q.offerId,
+            q.offerVersion,
+            q.nonce,
+            q.validUntil
         );
     }
 
@@ -269,7 +270,7 @@ contract EscrowInvariantHandler is Test {
 
 /// @title TrustRail financial invariants
 /// @notice Proves custody equals liabilities and terminal transitions cannot exceed real locks.
-contract EscrowInvariantTest is Test {
+contract EscrowInvariantTest is StdInvariant, Test {
     MockStablecoin token;
     MockStablecoin tokenB;
     EscrowManager escrow;
@@ -285,6 +286,12 @@ contract EscrowInvariantTest is Test {
         uint8[] memory decimals = new uint8[](2);
         decimals[0] = 6;
         decimals[1] = 6;
+        uint256[] memory maxWalletExposures = new uint256[](2);
+        maxWalletExposures[0] = 1_000_000_000;
+        maxWalletExposures[1] = 1_000_000_000;
+        uint256[] memory maxActiveOrders = new uint256[](2);
+        maxActiveOrders[0] = 64;
+        maxActiveOrders[1] = 64;
         address admission = vm.addr(0xAD11);
         escrow = EscrowManager(
             address(
@@ -292,18 +299,21 @@ contract EscrowInvariantTest is Test {
                     address(impl),
                     abi.encodeCall(
                         EscrowManager.initialize,
-                        (
-                            address(this),
-                            address(this),
-                            admission,
-                            address(this),
-                            address(this),
-                            200,
-                            200,
-                            1800,
-                            assets,
-                            decimals
-                        )
+                        EscrowManager.InitializationConfig({
+                            admin: address(this),
+                            guardian: address(this),
+                            admissionAuthority: admission,
+                            disputeAuthority: address(this),
+                            disputeAuthorityBackup: vm.addr(0xD2),
+                            treasury: address(this),
+                            feeBps: 200,
+                            maxFeeBps: 200,
+                            expiration: 1800,
+                            assets: assets,
+                            decimals: decimals,
+                            maxWalletExposures: maxWalletExposures,
+                            maxActiveOrders: maxActiveOrders
+                        })
                     )
                 )
             )
