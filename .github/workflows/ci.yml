@@ -24,6 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: forge fmt --check
       - run: FOUNDRY_PROFILE=ci forge build --sizes
+      - run: FOUNDRY_PROFILE=ci forge build --build-info --ast
       - run: FOUNDRY_PROFILE=ci forge test -vvv
       - run: FOUNDRY_PROFILE=ci forge test --match-path "test/invariant/*" --invariant-runs 1024 --invariant-depth 128
       - run: FOUNDRY_PROFILE=ci forge test --match-path "test/fuzz/*" --fuzz-runs 10000
@@ -33,6 +34,7 @@ jobs:
       - run: pnpm check:coverage
       - run: pnpm check:abi
       - run: STORAGE_LAYOUT_HASH=$(cat docs/storage-layout.sha256) pnpm check:storage
+      - run: pnpm check:storage:negative
       - run: python -m pip install slither-analyzer
       # Fail on high/critical findings while retaining the JSON for reviewed low/informational protocol findings.
       - run: slither . --compile-force-framework foundry --exclude-dependencies --fail-high --json slither-report-ci.json

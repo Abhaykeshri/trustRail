@@ -13,8 +13,10 @@ contract EscrowManagerFuzzTest is Test {
     function testFuzzFeeNeverExceedsGross(uint128 amount, uint16 feeBps) public {
         feeBps = uint16(bound(feeBps, 0, 200));
         uint256 fee = (uint256(amount) * feeBps) / 10_000;
+        uint256 gross = uint256(amount) + fee;
         assertLe(fee, amount);
-        assertEq(uint256(amount) + fee, uint256(amount) + fee);
+        assertEq(gross - fee, uint256(amount));
+        assertEq((uint256(amount) * feeBps) / 10_000, fee);
     }
 
     /// @notice Proves the implementation cannot be initialized outside its proxy.

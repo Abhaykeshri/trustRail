@@ -1,4 +1,405 @@
 {
-  "storage": [],
-  "types": {}
+  "version": 1,
+  "namespaces": {
+    "trustrail.storage": {
+      "namespace": "trustrail.storage",
+      "annotation": "erc7201:trustrail.storage",
+      "members": [
+        {
+          "name": "assets",
+          "type": "mapping(address => struct EscrowManager.AssetConfig)",
+          "typeIdentifier": "t_mapping$_t_address_$_t_struct$_AssetConfig_$_storage_$",
+          "slot": 0,
+          "offset": 0,
+          "size": 32,
+          "nested": [
+            {
+              "name": "enabled",
+              "type": "bool",
+              "typeIdentifier": "t_bool",
+              "slot": 0,
+              "offset": 0,
+              "size": 1
+            },
+            {
+              "name": "decimals",
+              "type": "uint8",
+              "typeIdentifier": "t_uint8",
+              "slot": 0,
+              "offset": 1,
+              "size": 1
+            },
+            {
+              "name": "maxWalletExposure",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 1,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "maxActiveOrders",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 2,
+              "offset": 0,
+              "size": 32
+            }
+          ],
+          "key": "address",
+          "value": "struct EscrowManager.AssetConfig"
+        },
+        {
+          "name": "balances",
+          "type": "mapping(address => mapping(address => struct EscrowManager.Balance))",
+          "typeIdentifier": "t_mapping$_t_address_$_t_mapping$_t_address_$_t_struct$_Balance_$_storage_$_$",
+          "slot": 1,
+          "offset": 0,
+          "size": 32,
+          "nested": [
+            {
+              "name": "available",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 0,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "reserved",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 1,
+              "offset": 0,
+              "size": 32
+            }
+          ],
+          "key": "address",
+          "value": "mapping(address => struct EscrowManager.Balance)"
+        },
+        {
+          "name": "liabilities",
+          "type": "mapping(address => uint256)",
+          "typeIdentifier": "t_mapping$_t_address_$_t_uint256_$",
+          "slot": 2,
+          "offset": 0,
+          "size": 32,
+          "key": "address",
+          "value": "uint256"
+        },
+        {
+          "name": "orders",
+          "type": "mapping(bytes32 => struct IEscrowManager.Order)",
+          "typeIdentifier": "t_mapping$_t_bytes32_$_t_struct$_Order_$_storage_$",
+          "slot": 3,
+          "offset": 0,
+          "size": 32,
+          "nested": [
+            {
+              "name": "buyer",
+              "type": "address",
+              "typeIdentifier": "t_address",
+              "slot": 0,
+              "offset": 0,
+              "size": 20
+            },
+            {
+              "name": "seller",
+              "type": "address",
+              "typeIdentifier": "t_address",
+              "slot": 1,
+              "offset": 0,
+              "size": 20
+            },
+            {
+              "name": "asset",
+              "type": "address",
+              "typeIdentifier": "t_address",
+              "slot": 2,
+              "offset": 0,
+              "size": 20
+            },
+            {
+              "name": "netAmount",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 3,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "feeAmount",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 4,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "grossAmount",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 5,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "deadline",
+              "type": "uint64",
+              "typeIdentifier": "t_uint64",
+              "slot": 6,
+              "offset": 0,
+              "size": 8
+            },
+            {
+              "name": "state",
+              "type": "enum IEscrowManager.OrderState",
+              "typeIdentifier": "t_enum$_OrderState_$",
+              "slot": 7,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "quoteNonce",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 8,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "paymentNonce",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 9,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "disputeNonce",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 10,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "quoteHash",
+              "type": "bytes32",
+              "typeIdentifier": "t_bytes32",
+              "slot": 11,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "treasury",
+              "type": "address",
+              "typeIdentifier": "t_address",
+              "slot": 12,
+              "offset": 0,
+              "size": 20
+            },
+            {
+              "name": "feeBps",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 13,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "fiatCurrency",
+              "type": "bytes3",
+              "typeIdentifier": "t_bytes3",
+              "slot": 14,
+              "offset": 0,
+              "size": 3
+            }
+          ],
+          "key": "bytes32",
+          "value": "struct IEscrowManager.Order"
+        },
+        {
+          "name": "admissions",
+          "type": "mapping(address => struct EscrowManager.Admission)",
+          "typeIdentifier": "t_mapping$_t_address_$_t_struct$_Admission_$_storage_$",
+          "slot": 4,
+          "offset": 0,
+          "size": 32,
+          "nested": [
+            {
+              "name": "approved",
+              "type": "bool",
+              "typeIdentifier": "t_bool",
+              "slot": 0,
+              "offset": 0,
+              "size": 1
+            },
+            {
+              "name": "epoch",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 1,
+              "offset": 0,
+              "size": 32
+            }
+          ],
+          "key": "address",
+          "value": "struct EscrowManager.Admission"
+        },
+        {
+          "name": "usedPermitNonces",
+          "type": "mapping(address => mapping(uint256 => bool))",
+          "typeIdentifier": "t_mapping$_t_address_$_t_mapping$_t_uint256_$_t_bool_$_$",
+          "slot": 5,
+          "offset": 0,
+          "size": 32,
+          "key": "address",
+          "value": "mapping(uint256 => bool)"
+        },
+        {
+          "name": "usedQuoteNonces",
+          "type": "mapping(address => mapping(uint256 => bool))",
+          "typeIdentifier": "t_mapping$_t_address_$_t_mapping$_t_uint256_$_t_bool_$_$",
+          "slot": 6,
+          "offset": 0,
+          "size": 32,
+          "key": "address",
+          "value": "mapping(uint256 => bool)"
+        },
+        {
+          "name": "usedOffers",
+          "type": "mapping(address => mapping(bytes32 => bool))",
+          "typeIdentifier": "t_mapping$_t_address_$_t_mapping$_t_bytes32_$_t_bool_$_$",
+          "slot": 7,
+          "offset": 0,
+          "size": 32,
+          "key": "address",
+          "value": "mapping(bytes32 => bool)"
+        },
+        {
+          "name": "sellerExposure",
+          "type": "mapping(address => mapping(address => struct EscrowManager.WalletExposure))",
+          "typeIdentifier": "t_mapping$_t_address_$_t_mapping$_t_address_$_t_struct$_WalletExposure_$_storage_$_$",
+          "slot": 8,
+          "offset": 0,
+          "size": 32,
+          "nested": [
+            {
+              "name": "amount",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 0,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "count",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 1,
+              "offset": 0,
+              "size": 32
+            }
+          ],
+          "key": "address",
+          "value": "mapping(address => struct EscrowManager.WalletExposure)"
+        },
+        {
+          "name": "buyerExposure",
+          "type": "mapping(address => mapping(address => struct EscrowManager.WalletExposure))",
+          "typeIdentifier": "t_mapping$_t_address_$_t_mapping$_t_address_$_t_struct$_WalletExposure_$_storage_$_$",
+          "slot": 9,
+          "offset": 0,
+          "size": 32,
+          "nested": [
+            {
+              "name": "amount",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 0,
+              "offset": 0,
+              "size": 32
+            },
+            {
+              "name": "count",
+              "type": "uint256",
+              "typeIdentifier": "t_uint256",
+              "slot": 1,
+              "offset": 0,
+              "size": 32
+            }
+          ],
+          "key": "address",
+          "value": "mapping(address => struct EscrowManager.WalletExposure)"
+        },
+        {
+          "name": "usedResolutionNonces",
+          "type": "mapping(bytes32 => mapping(uint256 => bool))",
+          "typeIdentifier": "t_mapping$_t_bytes32_$_t_mapping$_t_uint256_$_t_bool_$_$",
+          "slot": 10,
+          "offset": 0,
+          "size": 32,
+          "key": "bytes32",
+          "value": "mapping(uint256 => bool)"
+        },
+        {
+          "name": "feeBps",
+          "type": "uint256",
+          "typeIdentifier": "t_uint256",
+          "slot": 11,
+          "offset": 0,
+          "size": 32
+        },
+        {
+          "name": "maxFeeBps",
+          "type": "uint256",
+          "typeIdentifier": "t_uint256",
+          "slot": 12,
+          "offset": 0,
+          "size": 32
+        },
+        {
+          "name": "treasury",
+          "type": "address",
+          "typeIdentifier": "t_address",
+          "slot": 13,
+          "offset": 0,
+          "size": 20
+        },
+        {
+          "name": "orderExpiration",
+          "type": "uint256",
+          "typeIdentifier": "t_uint256",
+          "slot": 14,
+          "offset": 0,
+          "size": 32
+        },
+        {
+          "name": "exposurePaused",
+          "type": "bool",
+          "typeIdentifier": "t_bool",
+          "slot": 15,
+          "offset": 0,
+          "size": 1
+        },
+        {
+          "name": "admissionVersion",
+          "type": "uint256",
+          "typeIdentifier": "t_uint256",
+          "slot": 16,
+          "offset": 0,
+          "size": 32
+        },
+        {
+          "name": "admissionSigner",
+          "type": "address",
+          "typeIdentifier": "t_address",
+          "slot": 17,
+          "offset": 0,
+          "size": 20
+        }
+      ]
+    }
+  }
 }

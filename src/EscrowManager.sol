@@ -96,6 +96,7 @@ contract EscrowManager is
         uint256[] maxActiveOrders;
     }
 
+    /// @custom:storage-location erc7201:trustrail.storage
     /// @notice Namespaced state layout kept stable across UUPS implementations.
     /// @dev Append-only changes are required. Replay mappings cover admission permits, quotes,
     /// offer identities, and dispute resolutions independently.
@@ -120,14 +121,14 @@ contract EscrowManager is
         address admissionSigner;
     }
 
-    /// @dev ERC-7201 slot for `erc7201:trustrail.storage`:
+    /// @dev ERC-7201 slot for `trustrail.storage`:
     ///      keccak256(keccak256(namespace) - 1) & ~bytes32(uint256(0xff)).
     bytes32 private constant STORAGE_LOCATION =
-        0xafdf64de91e5332e75e6b65b0332b22cb40b2a61b471d7c2e0c6cbd033870b00;
+        0xe000942788bf076ed4facefd8f02469dbe0a196b74cbac9205870126eff2a800;
 
-    /// @custom:storage-location erc7201:trustrail.storage
     /// @dev This is the clean baseline for fresh deployments. Any upgrade of a proxy deployed
     /// with the former non-standard slot requires a separately reviewed migration implementation.
+    /// Returns the namespaced state container.
     function _getLayout() private pure returns (Layout storage l) {
         assembly { l.slot := STORAGE_LOCATION }
     }

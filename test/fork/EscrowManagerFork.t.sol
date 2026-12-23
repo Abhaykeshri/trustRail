@@ -29,8 +29,8 @@ contract EscrowManagerForkTest is Test {
             vm.skip(true, "FOUNDRY_FORK_URL is not configured");
         }
         uint256 blockNumber = vm.envOr("FORK_BLOCK", uint256(0));
-        if (blockNumber == 0) vm.createSelectFork(rpc);
-        else vm.createSelectFork(rpc, blockNumber);
+        require(blockNumber != 0, "FORK_BLOCK must pin the fork");
+        vm.createSelectFork(rpc, blockNumber);
         address usdt = vm.envOr("FORK_USDT", address(0));
         address usdc = vm.envOr("FORK_USDC", address(0));
         require(usdt != address(0) && usdc != address(0), "FORK_USDT/FORK_USDC required");
@@ -49,8 +49,8 @@ contract EscrowManagerForkTest is Test {
         string memory rpc = vm.envOr("FOUNDRY_FORK_URL", string(""));
         if (bytes(rpc).length == 0) vm.skip(true, "FOUNDRY_FORK_URL is not configured");
         uint256 blockNumber = vm.envOr("FORK_BLOCK", uint256(0));
-        if (blockNumber == 0) vm.createSelectFork(rpc);
-        else vm.createSelectFork(rpc, blockNumber);
+        require(blockNumber != 0, "FORK_BLOCK must pin the fork");
+        vm.createSelectFork(rpc, blockNumber);
         address usdt = vm.envOr("FORK_USDT", address(0));
         address usdc = vm.envOr("FORK_USDC", address(0));
         require(usdt != address(0) && usdc != address(0), "FORK_USDT/FORK_USDC required");
@@ -93,11 +93,17 @@ contract EscrowManagerForkTest is Test {
         escrow.setAdmission(seller, true);
         vm.prank(admission);
         escrow.setAdmission(buyer, true);
-        _exerciseAsset(escrow, usdt, seller, buyer);
-        _exerciseAsset(escrow, usdc, seller, buyer);
+        _exerciseAsset(escrow, usdt, seller, buyer, 1);
+        _exerciseAsset(escrow, usdc, seller, buyer, 3);
     }
 
-    function _exerciseAsset(EscrowManager escrow, address asset, address seller, address buyer) private {
+    function _exerciseAsset(
+        EscrowManager escrow,
+        address asset,
+        address seller,
+        address buyer,
+        uint256 nonceBase
+    ) private {
         uint256 gross = 102_000;
         deal(asset, seller, gross);
         vm.startPrank(seller);
@@ -124,9 +130,9 @@ contract EscrowManagerForkTest is Test {
         );
         bytes32 quoteDigest = _digest(escrow, QuoteHash.quoteStructHash(quote));
         IEscrowManager.AdmissionPermit memory buyerPermit =
-            _permit(orderId, buyer, seller, asset, 100_000, quoteDigest, 1);
+            _permit(orderId, buyer, seller, asset, 100_000, quoteDigest, nonceBase);
         IEscrowManager.AdmissionPermit memory sellerPermit =
-            _permit(orderId, seller, buyer, asset, 100_000, quoteDigest, 2);
+            _permit(orderId, seller, buyer, asset, 100_000, quoteDigest, nonceBase + 1);
         escrow.lockOrder(
             orderId,
             quote,
