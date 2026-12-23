@@ -1,0 +1,16 @@
+{
+  "name": "trustrail-contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "forge build",
+    "test": "forge test -vvv",
+    "fmt:check": "forge fmt --check",
+    "deploy:contracts": "tsx scripts/deploy.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,54 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { getNetwork } from "../network.config.ts";
+
+const requested = process.argv.indexOf("--network");
+const network = requested >= 0 ? process.argv[requested + 1] : undefined;
+const config = getNetwork(network);
+const existingManifest = `deployments/${config.chainId}.json`;
+if (existsSync(existingManifest) && process.env.DEPLOYMENT_ACTION !== "upgrade") {
+  throw new Error(`Refusing duplicate deployment: ${existingManifest} exists. Use the controlled upgrade workflow instead.`);
+}
+const rpc = process.env[config.rpcEnv];
+if (!rpc) throw new Error(`Missing ${config.rpcEnv}`);
+if (!process.env.DEPLOYER_PRIVATE_KEY) throw new Error("Missing DEPLOYER_PRIVATE_KEY; no private keys belong in Git");
+for (const [key, value] of Object.entries({ GOVERNANCE_MULTISIG: config.multisig, GUARDIAN_ADDRESS: config.guardian, ADMISSION_AUTHORITY: config.admissionAuthority, DISPUTE_AUTHORITY: config.disputeAuthority, TREASURY_ADDRESS: config.treasury, TOKEN_USDT: config.usdt.address, TOKEN_USDC: config.usdc.address, TIMELOCK_DELAY: String(config.timelockDelaySeconds) })) process.env[key] = value;
+console.log(`Simulating deployment on ${config.name} (chain ${config.chainId}) before broadcast approval`);
+execFileSync("forge", ["script", "script/DeployAll.s.sol:DeployAll", "--rpc-url", rpc], { stdio: "inherit", env: process.env });
+if (!config.allowBroadcast && process.env.BROADCAST_APPROVED !== "true") throw new Error("Broadcast is disabled for this network; set BROADCAST_APPROVED=true only after explicit review");
+if (process.env.BROADCAST_APPROVED !== "true") throw new Error("Simulation succeeded. Set BROADCAST_APPROVED=true to explicitly authorize broadcast");
+const chainId = execFileSync("cast", ["chain-id", "--rpc-url", rpc], { encoding: "utf8" }).trim();
+if (Number(chainId) !== config.chainId) throw new Error(`RPC chain ${chainId} does not match configured chain ${config.chainId}`);
+const broadcastArgs = ["script", "script/DeployAll.s.sol:DeployAll", "--rpc-url", rpc, "--broadcast", "--slow"];
+if (config.verifyContracts) {
+  const apiKey = process.env[config.explorerApiEnv];
+  if (!apiKey) throw new Error(`Missing ${config.explorerApiEnv} for configured contract verification`);
+  broadcastArgs.push("--verify", "--verifier", "etherscan", "--etherscan-api-key", apiKey);
+}
+execFileSync("forge", broadcastArgs, { stdio: "inherit", env: process.env });
+const receiptPath = `broadcast/DeployAll.s.sol/${config.chainId}/run-latest.json`;
+if (!existsSync(receiptPath)) throw new Error(`Forge broadcast receipt missing: ${receiptPath}`);
+const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as { transactions?: Array<{ contractName?: string; contractAddress?: string; hash?: string; transactionType?: string; receipt?: { blockNumber?: string } }> };
+const transactions = receipt.transactions ?? [];
+const addressOf = (name: string) => transactions.find((t) => t.contractName === name && t.contractAddress)?.contractAddress;
+const proxy = addressOf("ERC1967Proxy"); const implementation = addressOf("EscrowManager"); const timelock = addressOf("TimelockController");
+if (!proxy || !implementation || !timelock) throw new Error("Broadcast receipt did not contain proxy, implementation, and timelock addresses");
+const deployment = transactions.find((t) => t.contractAddress === proxy);
+let commit = "uncommitted";
+try {
+  commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+} catch {
+  console.warn("No git commit is available; recording the deployment as uncommitted.");
+}
+const configHash = createHash("sha256").update(JSON.stringify(config)).digest("hex");
+const codeHash = (address: string) => {
+  const code = execFileSync("cast", ["code", address, "--rpc-url", rpc], { encoding: "utf8" }).trim();
+  if (code === "0x" || code.length < 4) throw new Error(`No deployed bytecode at ${address}`);
+  return execFileSync("cast", ["keccak"], { input: `${code}\n`, encoding: "utf8" }).trim();
+};
+const manifest = { network: config.name, chainId: config.chainId, proxy, implementation, timelock, deploymentBlock: Number(deployment?.receipt?.blockNumber ?? 0), transactionHash: deployment?.hash ?? "", configHash: `0x${configHash}`, commit, codeHashes: { proxy: codeHash(proxy), implementation: codeHash(implementation), timelock: codeHash(timelock) } };
+mkdirSync("deployments", { recursive: true });
+writeFileSync(`deployments/${config.chainId}.json`, JSON.stringify(manifest, null, 2));
+console.log(`Deployment manifest written to deployments/${config.chainId}.json`);
+

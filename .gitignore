@@ -1,0 +1,13 @@
+out/
+cache/
+node_modules/
+.env
+.env.*
+!*.env.example
+broadcast/
+reports/
+gas/
+coverage/
+deployments/*.json
+!deployments/.gitkeep
+

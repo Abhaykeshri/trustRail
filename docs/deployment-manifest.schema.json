@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["network", "chainId", "proxy", "implementation", "timelock", "deploymentBlock", "transactionHash", "configHash", "commit", "codeHashes"],
+  "properties": {
+    "network": { "type": "string" },
+    "chainId": { "type": "integer" },
+    "proxy": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+    "implementation": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+    "timelock": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+    "deploymentBlock": { "type": "integer" },
+    "transactionHash": { "type": "string" },
+    "configHash": { "type": "string" },
+    "commit": { "type": "string" },
+    "codeHashes": { "type": "object", "additionalProperties": { "type": "string" } }
+  }
+}
+
