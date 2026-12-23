@@ -1,0 +1,23 @@
+{
+  "deploymentId": "sepolia-20261223170432-5c8145ef",
+  "network": "sepolia",
+  "chainId": 11155111,
+  "commit": "0a58be904ab5545dc25d31b032135509c7d45af4",
+  "archivedAt": "2026-12-23T17:04:32.115Z",
+  "moved": [
+    "deployments/11155111.pending.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/11155111.pending.json",
+    "deployments/11155111.pending.json.legacy-failed-1798033512319.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/11155111.pending.json.legacy-failed-1798033512319.json",
+    "deployments/31337.before-final.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/31337.before-final.json",
+    "deployments/31337.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/31337.json",
+    "deployments/31337.pre-commit.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/31337.pre-commit.json",
+    "deployments/31337.pre-rerun.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/31337.pre-rerun.json",
+    "deployments/31337.pre-storage-closure.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/31337.pre-storage-closure.json",
+    "deployments/31337.pre-targeted.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/31337.pre-targeted.json",
+    "deployments/31337.previous.json -> deployments/archive/sepolia-20261223170432-5c8145ef/deployments/31337.previous.json",
+    "broadcast/BootstrapSafe.s.sol -> deployments/archive/sepolia-20261223170432-5c8145ef/broadcast/BootstrapSafe.s.sol",
+    "broadcast/BootstrapSepolia.s.sol -> deployments/archive/sepolia-20261223170432-5c8145ef/broadcast/BootstrapSepolia.s.sol",
+    "broadcast/BootstrapUsdt.s.sol -> deployments/archive/sepolia-20261223170432-5c8145ef/broadcast/BootstrapUsdt.s.sol",
+    "broadcast/DeployAll.s.sol -> deployments/archive/sepolia-20261223170432-5c8145ef/broadcast/DeployAll.s.sol",
+    "broadcast/DeployMocks.s.sol -> deployments/archive/sepolia-20261223170432-5c8145ef/broadcast/DeployMocks.s.sol"
+  ]
+}

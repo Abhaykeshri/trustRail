@@ -6,7 +6,13 @@
     "build": "forge build",
     "test": "forge test -vvv",
     "fmt:check": "forge fmt --check",
-    "deploy:contracts": "tsx scripts/deploy.ts"
+    "deploy:tokens": "tsx scripts/fresh-deployment.ts tokens"
+    ,"deploy:safe": "tsx scripts/fresh-deployment.ts safe"
+    ,"deploy:contracts": "tsx scripts/deploy.ts"
+    ,"deploy:fresh-contracts": "tsx scripts/fresh-deployment.ts contracts"
+    ,"verify:contracts": "tsx scripts/fresh-deployment.ts verify"
+    ,"deploy:status": "tsx scripts/fresh-deployment.ts status"
+    ,"deploy:legacy": "tsx scripts/deploy.ts"
     ,"check:abi": "tsx scripts/check-abi.ts"
     ,"check:coverage": "tsx scripts/check-coverage.ts"
     ,"check:storage": "tsx scripts/check-storage-layout.ts"
@@ -14,6 +20,8 @@
     ,"write:storage-baseline": "tsx scripts/write-storage-baseline.ts"
     ,"upgrade:contracts": "tsx scripts/upgrade.ts"
     ,"deploy:recover": "tsx scripts/recover-deployment.ts"
+    ,"distribute:test-usdt": "tsx scripts/distribute-test-usdt.ts"
+    ,"prepare:fresh": "tsx scripts/prepare-fresh-deployment.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

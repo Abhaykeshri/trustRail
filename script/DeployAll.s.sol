@@ -23,13 +23,15 @@ contract DeployAll is Script {
     /// @return implementation EscrowManager implementation address.
     /// @return timelock Timelock that owns the proxy's administrator role.
     function run() external returns (address proxy, address implementation, address timelock) {
-        uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address multisig = vm.envAddress("GOVERNANCE_MULTISIG");
         address guardian = vm.envAddress("GUARDIAN_ADDRESS");
         address admissionAuthority = vm.envAddress("ADMISSION_AUTHORITY");
         address disputeAuthority = vm.envAddress("DISPUTE_AUTHORITY");
         address disputeAuthorityBackup = vm.envAddress("DISPUTE_AUTHORITY_BACKUP");
         address treasury = vm.envAddress("TREASURY_ADDRESS");
+        address safeOwnerOne = vm.envAddress("SAFE_OWNER_1");
+        address safeOwnerTwo = vm.envAddress("SAFE_OWNER_2");
+        address safeOwnerThree = vm.envAddress("SAFE_OWNER_3");
         address tokenA = vm.envAddress("TOKEN_USDT");
         address tokenB = vm.envAddress("TOKEN_USDC");
         uint256 delay = vm.envUint("TIMELOCK_DELAY");
@@ -56,6 +58,17 @@ contract DeployAll is Script {
             require(threshold == 2, "governance threshold is not 2");
             address[] memory owners = ISafeGovernanceView(multisig).getOwners();
             require(owners.length == 3, "governance must have three owners");
+            if (safeOwnerOne != address(0) && safeOwnerTwo != address(0) && safeOwnerThree != address(0)) {
+                bool foundOne;
+                bool foundTwo;
+                bool foundThree;
+                for (uint256 i; i < owners.length; ++i) {
+                    foundOne = foundOne || owners[i] == safeOwnerOne;
+                    foundTwo = foundTwo || owners[i] == safeOwnerTwo;
+                    foundThree = foundThree || owners[i] == safeOwnerThree;
+                }
+                require(foundOne && foundTwo && foundThree, "governance owners do not match config");
+            }
         } catch {
             revert("governance is not a 2-of-3 Safe");
         }
@@ -65,7 +78,9 @@ contract DeployAll is Script {
                 && IERC20Metadata(tokenB).decimals() == tokenBDecimals,
             "stablecoin decimals mismatch"
         );
-        vm.startBroadcast(deployerKey);
+        // Foundry supplies the signer through --account and prompts for its encrypted
+        // keystore password. No private key is read from environment variables.
+        vm.startBroadcast();
         address[] memory proposers = new address[](1);
         proposers[0] = multisig;
         address[] memory executors = new address[](1);

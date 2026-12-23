@@ -1,0 +1,10 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "commit": "0a58be904ab5545dc25d31b032135509c7d45af4",
+  "startedAt": "2026-12-23T13:47:14.785Z",
+  "configHash": "0x460b8174f77dc418646f1b8b0ffb7f9b5e2dca0a0c28df1a47364341b030f231",
+  "stage": "safe",
+  "safe": "0x2742e45bca06ce4897a3151c7b359bd8510e1484",
+  "usdt": "0x01d30796a90c97cb4e529c0b1502382b8ffd2926"
+}

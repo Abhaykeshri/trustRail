@@ -1,0 +1,17 @@
+{
+  "network": "anvil",
+  "chainId": 31337,
+  "proxy": "0x5fc8d32690cc91d4c39d9d3abcbd16989f875707",
+  "implementation": "0xdc64a140aa3e981100a9beca4e685f962f0cf6c9",
+  "timelock": "0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9",
+  "deploymentBlock": 5,
+  "confirmations": 1,
+  "transactionHash": "0x3b0a4b2222378c22acb8dcbdd64feb57e800116261667a79df6fa6e11253d891",
+  "configHash": "0xe40e0951d1c037e1cc20360195f64b06ae106bee97225f636e9293e9e3e48903",
+  "commit": "7a08bac133578e04f42b21f015987fa1222aa61f",
+  "codeHashes": {
+    "proxy": "0x0be880a16241573989e61fcee08cc4353289e1836ee4d7e5320d3cf3f6a94374",
+    "implementation": "0xe6f4950791316fcebedd9ccff3b7c7af074c851ef939e3e0ed70975329a1dd92",
+    "timelock": "0x3c6f81a8bde27ddc2e3754e990b75451cfb5cdbbbff44b2dfad4d4fe8c3e11f5"
+  }
+}

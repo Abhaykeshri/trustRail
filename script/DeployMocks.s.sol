@@ -15,8 +15,9 @@ contract DeployMocks is Script {
     /// @return usdc Mock six-decimal USDC address.
     /// @return governance Local 2-of-3 governance view harness.
     function run() external returns (address usdt, address usdc, address governance) {
-        uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
-        vm.startBroadcast(deployerKey);
+        // The caller supplies an encrypted Foundry keystore through --account;
+        // the password is requested interactively and never enters the environment.
+        vm.startBroadcast();
         usdt = address(new MockStablecoin("Mock Tether USD", "mUSDT", 6));
         usdc = address(new MockStablecoin("Mock USD Coin", "mUSDC", 6));
         governance = address(new MockTwoOfThreeSafe(vm.addr(0xA), vm.addr(0xB), vm.addr(0xC)));

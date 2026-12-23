@@ -1,0 +1,15 @@
+{
+  "tokens": {
+    "completedAt": "2026-12-23T17:34:47.821Z",
+    "requiresManualEnv": [
+      "SEPOLIA_USDT",
+      "SEPOLIA_USDC"
+    ]
+  },
+  "safe": {
+    "completedAt": "2026-12-23T17:41:28.050Z",
+    "requiresManualEnv": [
+      "SEPOLIA_MULTISIG"
+    ]
+  }
+}

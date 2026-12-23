@@ -1,0 +1,24 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "safe": "0xb0d0E64258b9aD6D556E923DB775bD3B650c0179",
+  "usdt": "0xad9a02a78bfeeda8cc0951501c237a09f5d1e90a",
+  "timelock": "0x3decf402fd7724f038fdc44c1960504d0b8fa2d4",
+  "implementation": "0x2900749dfa4c1b5945c913bae8fe7bf6a5329597",
+  "proxy": "0x9b5da7e9de63d68c9105f748fc4e0741c8fe1cee",
+  "confirmations": 5,
+  "transactions": [
+    "0x7bd6a393e9faa846de3abc9d1c342fda2dbc6f32b44b36713c819afecc0895c5",
+    "0xc3982e23666bce5fe8469c08260f463769178b05c6fbcc3bff096701745e4a16",
+    "0x30adacbe71aef89a1b475376c473f2b21de22092998814d7828c50058dc34c40"
+  ],
+  "configHash": "0xbc51aa0a0a58bb597ccf748fda1c95d58608156fa8506b70fbbc54f66af9b80c",
+  "commit": "0a58be904ab5545dc25d31b032135509c7d45af4",
+  "codeHashes": {
+    "safe": "0x47d1c12cbeaf45f301b503ec9ebff574f9851ec6d821c353223f0d8008a319cf",
+    "usdt": "0x0aface4c3f27cd1c3cacbe2727fedb2f220e99e47a65a56c4cf144763a7df1ac",
+    "timelock": "0x3c6f81a8bde27ddc2e3754e990b75451cfb5cdbbbff44b2dfad4d4fe8c3e11f5",
+    "implementation": "0xa73f5346cf0b88293ad26f23d47bd6015b258f8d5dea595a29fe085354109a75",
+    "proxy": "0x0be880a16241573989e61fcee08cc4353289e1836ee4d7e5320d3cf3f6a94374"
+  }
+}
