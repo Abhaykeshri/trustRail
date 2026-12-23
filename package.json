@@ -11,6 +11,7 @@
     ,"check:coverage": "tsx scripts/check-coverage.ts"
     ,"check:storage": "tsx scripts/check-storage-layout.ts"
     ,"upgrade:contracts": "tsx scripts/upgrade.ts"
+    ,"deploy:recover": "tsx scripts/recover-deployment.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

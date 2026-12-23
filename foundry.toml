@@ -11,6 +11,9 @@ optimizer_runs = 200
 via_ir = true
 ffi = false
 fs_permissions = [{ access = "read", path = "./" }]
+remappings = [
+    "safe-smart-account/=lib/safe-smart-account/"
+]
 
 [fmt]
 line_length = 110
