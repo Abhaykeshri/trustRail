@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { getNetwork } from "../network.config.ts";
 
 // The active network defaults to network.config.ts; --network is an explicit override for CI.
@@ -28,8 +28,19 @@ mkdirSync("deployments", { recursive: true });
 // The marker is written before broadcasting. A crash leaves a recoverable, explicit state rather
 // than silently permitting a second deployment with unknown partial addresses.
 const pending = { network: config.name, chainId: config.chainId, commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(), startedAt: new Date().toISOString(), configHash: `0x${createHash("sha256").update(JSON.stringify(config)).digest("hex")}` };
-writeFileSync(`${pendingManifest}.tmp`, JSON.stringify(pending, null, 2));
-renameSync(`${pendingManifest}.tmp`, pendingManifest);
+// Exclusive creation closes the check-then-write race when two deploy commands start together.
+let pendingFd: number;
+try {
+  pendingFd = openSync(pendingManifest, "wx");
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Error(`Recovery required: ${pendingManifest} was created by another deployment`);
+  throw error;
+}
+try {
+  writeFileSync(pendingFd, JSON.stringify(pending, null, 2));
+} finally {
+  closeSync(pendingFd);
+}
 const broadcastArgs = ["script", "script/DeployAll.s.sol:DeployAll", "--rpc-url", rpc, "--broadcast", "--slow"];
 if (config.verifyContracts) {
   const apiKey = process.env[config.explorerApiEnv];

@@ -120,12 +120,14 @@ contract EscrowManager is
         address admissionSigner;
     }
 
+    /// @dev ERC-7201 slot for `erc7201:trustrail.storage`:
+    ///      keccak256(keccak256(namespace) - 1) & ~bytes32(uint256(0xff)).
     bytes32 private constant STORAGE_LOCATION =
-        0x6df62c4d31e7a87eec7bc7f3a0ce3b2a43d1c1b82bf42d2d3cb4f6f4d68a8a00;
+        0xafdf64de91e5332e75e6b65b0332b22cb40b2a61b471d7c2e0c6cbd033870b00;
 
-    /// @custom:storage-location erc7201:trustrail.legacy.storage
-    /// @dev The legacy slot is retained for proxy compatibility. The storage validator compares
-    /// the complete layout and rejects reordering, deletion, type changes, and namespace drift.
+    /// @custom:storage-location erc7201:trustrail.storage
+    /// @dev This is the clean baseline for fresh deployments. Any upgrade of a proxy deployed
+    /// with the former non-standard slot requires a separately reviewed migration implementation.
     function _getLayout() private pure returns (Layout storage l) {
         assembly { l.slot := STORAGE_LOCATION }
     }
