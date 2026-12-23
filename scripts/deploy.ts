@@ -3,15 +3,19 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { getNetwork } from "../network.config.ts";
 
+// The active network defaults to network.config.ts; --network is an explicit override for CI.
 const requested = process.argv.indexOf("--network");
 const network = requested >= 0 ? process.argv[requested + 1] : undefined;
 const config = getNetwork(network);
 const existingManifest = `deployments/${config.chainId}.json`;
+// A second deployment on the same chain is refused to prevent accidental address drift.
 if (existsSync(existingManifest)) throw new Error(`Refusing duplicate deployment: ${existingManifest} exists. Use scripts/upgrade.ts for upgrades.`);
 const rpc = process.env[config.rpcEnv];
 if (!rpc) throw new Error(`Missing ${config.rpcEnv}`);
 if (!process.env.DEPLOYER_PRIVATE_KEY) throw new Error("Missing DEPLOYER_PRIVATE_KEY; no private keys belong in Git");
+// Translate validated TypeScript configuration into the environment expected by Forge.
 for (const [key, value] of Object.entries({ GOVERNANCE_MULTISIG: config.multisig, GUARDIAN_ADDRESS: config.guardian, ADMISSION_AUTHORITY: config.admissionAuthority, DISPUTE_AUTHORITY: config.disputeAuthority, TREASURY_ADDRESS: config.treasury, TOKEN_USDT: config.usdt.address, TOKEN_USDC: config.usdc.address, TOKEN_USDT_DECIMALS: String(config.usdt.decimals), TOKEN_USDC_DECIMALS: String(config.usdc.decimals), TIMELOCK_DELAY: String(config.timelockDelaySeconds), DEFAULT_FEE_BPS: String(config.defaultFeeBps), MAX_FEE_BPS: String(config.maxFeeBps), ORDER_EXPIRATION: String(config.orderExpirationSeconds) })) process.env[key] = value;
+// Always simulate first. Broadcast requires an explicit environment approval.
 console.log(`Simulating deployment on ${config.name} (chain ${config.chainId}) before broadcast approval`);
 execFileSync("forge", ["script", "script/DeployAll.s.sol:DeployAll", "--rpc-url", rpc], { stdio: "inherit", env: process.env });
 if (!config.allowBroadcast && process.env.BROADCAST_APPROVED !== "true") throw new Error("Broadcast is disabled for this network; set BROADCAST_APPROVED=true only after explicit review");
@@ -27,6 +31,7 @@ if (config.verifyContracts) {
 execFileSync("forge", broadcastArgs, { stdio: "inherit", env: process.env });
 const receiptPath = `broadcast/DeployAll.s.sol/${config.chainId}/run-latest.json`;
 if (!existsSync(receiptPath)) throw new Error(`Forge broadcast receipt missing: ${receiptPath}`);
+// Forge's receipt identifies deployment addresses; cast then confirms the actual on-chain result.
 const receipt = JSON.parse(readFileSync(receiptPath, "utf8")) as { transactions?: Array<{ contractName?: string; contractAddress?: string; hash?: string; transactionType?: string; receipt?: { blockNumber?: string } }> };
 const transactions = receipt.transactions ?? [];
 const addressOf = (name: string) => transactions.find((t) => t.contractName === name && t.contractAddress)?.contractAddress;
@@ -49,6 +54,7 @@ const codeHash = (address: string) => {
   if (code === "0x" || code.length < 4) throw new Error(`No deployed bytecode at ${address}`);
   return execFileSync("cast", ["keccak"], { input: `${code}\n`, encoding: "utf8" }).trim();
 };
+// The manifest records the exact commit, configuration hash, receipts, and deployed code hashes.
 const manifest = { network: config.name, chainId: config.chainId, proxy, implementation, timelock, deploymentBlock, confirmations: config.confirmations, transactionHash: deployment?.hash ?? "", configHash: `0x${configHash}`, commit, codeHashes: { proxy: codeHash(proxy), implementation: codeHash(implementation), timelock: codeHash(timelock) } };
 mkdirSync("deployments", { recursive: true });
 writeFileSync(`deployments/${config.chainId}.json`, JSON.stringify(manifest, null, 2));

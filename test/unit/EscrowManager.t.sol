@@ -8,6 +8,9 @@ import { MockStablecoin } from "../../src/mocks/MockStablecoin.sol";
 import { MaliciousStablecoin, ShortTransferFromStablecoin } from "../../src/mocks/MaliciousStablecoin.sol";
 import { IEscrowManager } from "../../src/interfaces/IEscrowManager.sol";
 
+/// @title TrustRail escrow unit tests
+/// @notice Covers positive, negative, boundary, signature, accounting, and lifecycle behavior.
+/// @dev Each test asserts a business or security property rather than merely executing code.
 contract EscrowManagerTest is Test {
     uint256 sellerKey = 0xA11CE;
     uint256 buyerKey = 0xB0B;
@@ -73,6 +76,7 @@ contract EscrowManagerTest is Test {
         token.approve(address(escrow), type(uint256).max);
     }
 
+    /// @notice Validates custody credit/debit and liability conservation for normal withdrawals.
     function testDepositAndWithdrawPreserveReservedFunds() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -86,6 +90,7 @@ contract EscrowManagerTest is Test {
         assertEq(reserved, 0);
     }
 
+    /// @notice Validates expiry returns the entire reserved gross amount.
     function testLockThenExpireReturnsGrossWithoutFee() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -109,6 +114,7 @@ contract EscrowManagerTest is Test {
         assertEq(uint8(escrow.getOrder(orderId).state), uint8(IEscrowManager.OrderState.EXPIRED));
     }
 
+    /// @notice Validates the exact deadline boundary rejects payment and permits expiry.
     function testExactDeadlineRejectsPaymentAndAllowsExpiry() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -128,6 +134,7 @@ contract EscrowManagerTest is Test {
         escrow.expireOrder(id);
     }
 
+    /// @notice Validates one-time settlement sends exact net amount and fee.
     function testReleaseDistributesExactNetAndFeeOnce() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -150,6 +157,7 @@ contract EscrowManagerTest is Test {
         escrow.releaseOrder(id, 2, validUntil, "");
     }
 
+    /// @notice Validates quote and permit signatures are bound to the original order.
     function testAdmissionPermitAndQuoteCannotBeMovedToAnotherOrder() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -164,6 +172,7 @@ contract EscrowManagerTest is Test {
         _lock(keccak256("different-order"), q, bp, bps, sp, sps, qs);
     }
 
+    /// @notice Validates seller offer identity cannot be reused under a new quote nonce.
     function testOfferCannotBeReusedWithAnotherQuoteNonce() public {
         vm.prank(seller);
         escrow.deposit(address(token), 204_000_000);
@@ -181,6 +190,7 @@ contract EscrowManagerTest is Test {
         _lock(second, q, bp, "", sp, "", "");
     }
 
+    /// @notice Validates outbound sender and recipient deltas reject short-paying tokens.
     function testOutboundExactDeltaRejectsMaliciousToken() public {
         MaliciousStablecoin bad = new MaliciousStablecoin();
         vm.prank(address(this));
@@ -194,6 +204,7 @@ contract EscrowManagerTest is Test {
         assertEq(available, 1_000_000);
     }
 
+    /// @notice Validates guardian pause blocks new exposure but permits recovery withdrawals.
     function testGuardianPauseBlocksOnlyNewExposure() public {
         vm.prank(seller);
         escrow.deposit(address(token), 1_000_000);
@@ -209,6 +220,7 @@ contract EscrowManagerTest is Test {
         assertEq(token.balanceOf(seller), 1_000_000_000);
     }
 
+    /// @notice Validates disabling an asset prevents deposits while preserving withdrawals.
     function testDisablingAssetStopsExposureButPreservesWithdrawalAndRecovery() public {
         vm.prank(seller);
         escrow.deposit(address(token), 1_000_000);
@@ -220,6 +232,7 @@ contract EscrowManagerTest is Test {
         escrow.deposit(address(token), 1);
     }
 
+    /// @notice Validates a seller signature alone cannot lock a quote without buyer consent.
     function testBuyerMustExplicitlyAuthorizeAcceptedQuote() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -243,6 +256,7 @@ contract EscrowManagerTest is Test {
         );
     }
 
+    /// @notice Validates zero-fee release does not perform an unsafe zero-value transfer.
     function testZeroFeeSettlementUsesExactRecipientDelta() public {
         escrow.setFeeBps(0);
         vm.prank(seller);
@@ -276,6 +290,7 @@ contract EscrowManagerTest is Test {
         assertEq(token.balanceOf(treasury), 0);
     }
 
+    /// @notice Validates role-gated fee and policy changes reject unauthorized callers.
     function testUnauthorizedPolicyAndFeeChangesRevert() public {
         vm.prank(seller);
         vm.expectRevert();
@@ -288,6 +303,7 @@ contract EscrowManagerTest is Test {
         escrow.setAdmissionPolicyVersion(2);
     }
 
+    /// @notice Validates two-authority dispute return and resolution nonce replay protection.
     function testDualApprovedDisputeReturnsReserveAndCannotReplay() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -324,6 +340,7 @@ contract EscrowManagerTest is Test {
         escrow.resolveDispute(id, false, caseId, evidence, 0, approvals);
     }
 
+    /// @notice Validates only the buyer can cancel an unpaid order before expiry.
     function testCancelUnpaidIsBuyerOnlyAndReturnsReserve() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -353,6 +370,7 @@ contract EscrowManagerTest is Test {
         escrow.cancelUnpaid(id);
     }
 
+    /// @notice Validates zero inputs, fee bounds, asset disablement, and governance setters.
     function testGovernanceAndInputBoundaries() public {
         vm.expectRevert();
         escrow.deposit(address(token), 0);
@@ -378,6 +396,7 @@ contract EscrowManagerTest is Test {
         escrow.setAdmission(address(0), true);
     }
 
+    /// @notice Validates implementation locking and invalid proxy/asset initialization inputs.
     function testInvalidImplementationInitializationAndAssetConfiguration() public {
         EscrowManager implementation = new EscrowManager();
         address[] memory assets = new address[](0);
@@ -420,6 +439,7 @@ contract EscrowManagerTest is Test {
         escrow.setAsset(address(0), 6, true, 1, 1);
     }
 
+    /// @notice Validates malformed quotes, expiry, and exposure cap enforcement.
     function testLockRejectsMalformedQuotesAndCaps() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000);
@@ -459,6 +479,7 @@ contract EscrowManagerTest is Test {
         );
     }
 
+    /// @notice Validates pause recovery and read-only policy/accounting views.
     function testPauseCanBeReversedAndViewsAreCallable() public {
         escrow.pauseNewExposure();
         escrow.unpauseNewExposure();
@@ -472,6 +493,7 @@ contract EscrowManagerTest is Test {
         assertEq(escrow.assetConfig(address(token)).decimals, 6);
     }
 
+    /// @notice Validates participant and dispute signature failures revert safely.
     function testInvalidPaymentAndDisputeSignaturesRevert() public {
         vm.prank(seller);
         escrow.deposit(address(token), 102_000_000);
@@ -505,6 +527,7 @@ contract EscrowManagerTest is Test {
         escrow.resolveDispute(id, false, bytes32(0), bytes32(0), 0, approvals);
     }
 
+    /// @notice Covers short inbound transfers, policy mismatches, replay, and invalid releases.
     function testAllRemainingAdversarialBranches() public {
         vm.expectRevert();
         escrow.withdraw(address(token), 1, seller);

@@ -7,13 +7,18 @@ import { EscrowManager } from "../../src/EscrowManager.sol";
 import { MockStablecoin } from "../../src/mocks/MockStablecoin.sol";
 import { TimelockController } from "@openzeppelin/contracts/governance/TimelockController.sol";
 
+/// @dev Test implementation used to prove UUPS replacement preserves state.
 contract EscrowManagerNext is EscrowManager {
+    /// @notice Distinguishes the upgraded implementation in the test.
     function implementationVersion() external pure returns (uint256) {
         return 2;
     }
 }
 
+/// @title TrustRail upgrade and Timelock integration tests
+/// @notice Covers UUPS authorization, storage preservation, and delayed governance execution.
 contract UpgradeTest is Test {
+    /// @notice Verifies balances survive a UUPS upgrade and unauthorized callers cannot upgrade.
     function testUpgradeKeepsBalancesAndUsesUUPSAuthorization() public {
         MockStablecoin token = new MockStablecoin("Mock USD Coin", "mUSDC", 6);
         EscrowManager implementation = new EscrowManager();
@@ -56,6 +61,7 @@ contract UpgradeTest is Test {
         proxy.upgradeToAndCall(address(implementation), "");
     }
 
+    /// @notice Verifies fee governance cannot execute before the configured Timelock delay.
     function testTimelockDelayGovernsFeeChange() public {
         MockStablecoin token = new MockStablecoin("Mock USD Coin", "mUSDC", 6);
         TimelockController timelock =

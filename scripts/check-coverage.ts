@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+// Coverage gates intentionally include only protocol core files, not test fixtures or dependencies.
 const lcov = readFileSync("lcov.info", "utf8");
 const core = lcov.split("end_of_record").filter((record) => record.includes("SF:src/EscrowManager.sol") || record.includes("SF:src/libraries/QuoteHash.sol")).join("\n");
 const numbers = (prefix: string) => [...core.matchAll(new RegExp(`${prefix}:(\\d+)`, "g"))].map((m) => Number(m[1]));

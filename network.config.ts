@@ -1,3 +1,4 @@
+/** Central, credential-free configuration consumed by deployment and upgrade tooling. */
 export type NetworkConfig = {
   name: string;
   chainId: number;
@@ -20,8 +21,10 @@ export type NetworkConfig = {
   allowBroadcast: boolean;
 };
 
+// Zero addresses make incomplete network entries fail validation instead of silently deploying.
 const zero = "0x0000000000000000000000000000000000000000";
 
+// Add compatible EVM networks here; Solidity and deployment scripts remain network agnostic.
 export const networks: Record<string, NetworkConfig> = {
   anvil: {
     name: "anvil", chainId: 31337, rpcEnv: "ANVIL_RPC_URL", explorerApiEnv: "", explorerUrl: "",
@@ -41,6 +44,12 @@ export const networks: Record<string, NetworkConfig> = {
   },
 };
 
+/**
+ * Selects and validates the active network.
+ *
+ * Addresses are public configuration only. RPC URLs, explorer keys, and deployer keys are read
+ * from environment variables by the caller and are never stored in this file.
+ */
 export function getNetwork(name = process.env.TRUSTRAIL_NETWORK ?? "anvil"): NetworkConfig {
   const config = networks[name];
   if (!config) throw new Error(`Unsupported network: ${name}`);

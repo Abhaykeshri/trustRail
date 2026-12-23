@@ -5,7 +5,15 @@ import { Script } from "forge-std/Script.sol";
 import { MockStablecoin } from "../src/mocks/MockStablecoin.sol";
 import { MockTwoOfThreeSafe } from "../src/mocks/MockTwoOfThreeSafe.sol";
 
+/// @title Local TrustRail deployment fixtures
+/// @notice Deploys mock stablecoins and a Safe-compatible 2-of-3 governance harness for Anvil.
+/// @dev This script is for local simulation only. The mock governance contract is not a
+/// production multisig implementation.
 contract DeployMocks is Script {
+    /// @notice Broadcasts the local fixture contracts.
+    /// @return usdt Mock six-decimal USDT address.
+    /// @return usdc Mock six-decimal USDC address.
+    /// @return governance Local 2-of-3 governance view harness.
     function run() external returns (address usdt, address usdc, address governance) {
         uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         vm.startBroadcast(deployerKey);

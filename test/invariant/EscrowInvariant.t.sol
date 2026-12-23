@@ -7,6 +7,10 @@ import { EscrowManager } from "../../src/EscrowManager.sol";
 import { ERC1967Proxy } from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import { IEscrowManager } from "../../src/interfaces/IEscrowManager.sol";
 
+/// @title Stateful TrustRail lifecycle handler
+/// @notice Drives multiple actors, assets, and terminal order paths for invariant testing.
+/// @dev Successful locks are counted and terminal calls are gated by live state, preventing
+/// vacuous invariants.
 contract EscrowInvariantHandler is Test {
     uint256 constant ADMISSION_KEY = 0xAD11;
     uint256 constant DISPUTE_ONE_KEY = 0xD1;
@@ -58,6 +62,7 @@ contract EscrowInvariantHandler is Test {
         }
     }
 
+    /// @notice Exercises exact deposit and immediate withdrawal for both sellers and assets.
     function depositAndWithdraw(uint256 rawActor, uint256 rawAsset, uint256 rawAmount) external {
         uint256 actor = rawActor % 2;
         uint256 amount = bound(rawAmount, 1, 100_000);
@@ -68,6 +73,7 @@ contract EscrowInvariantHandler is Test {
         escrow.withdraw(asset, amount, sellers[actor]);
     }
 
+    /// @notice Creates a fully signed order and records only successful locks.
     function lockOrder(uint256 rawActor, uint256 rawAsset, uint256 rawAmount) external {
         if (orderCount == orders.length) return;
         uint256 actor = rawActor % 2;
@@ -112,6 +118,7 @@ contract EscrowInvariantHandler is Test {
         successfulLocks++;
     }
 
+    /// @notice Exercises buyer payment marking followed by seller-authorized release.
     function markAndRelease(uint256 rawIndex) external {
         if (orderCount == 0) return;
         bytes32 id = orders[rawIndex % orderCount];
@@ -125,6 +132,7 @@ contract EscrowInvariantHandler is Test {
         successfulReleases++;
     }
 
+    /// @notice Exercises buyer-only cancellation before the deadline.
     function cancelUnpaid(uint256 rawIndex) external {
         if (orderCount == 0) return;
         bytes32 id = orders[rawIndex % orderCount];
@@ -135,6 +143,7 @@ contract EscrowInvariantHandler is Test {
         successfulCancellations++;
     }
 
+    /// @notice Advances time to exercise deadline expiry and reserve return.
     function expireOrder(uint256 rawIndex) external {
         if (orderCount == 0) return;
         bytes32 id = orders[rawIndex % orderCount];
@@ -145,6 +154,7 @@ contract EscrowInvariantHandler is Test {
         successfulExpiries++;
     }
 
+    /// @notice Exercises payment marking, dispute opening, and dual-authority return settlement.
     function disputeAndReturn(uint256 rawIndex) external {
         if (orderCount == 0) return;
         bytes32 id = orders[rawIndex % orderCount];
@@ -257,6 +267,8 @@ contract EscrowInvariantHandler is Test {
     }
 }
 
+/// @title TrustRail financial invariants
+/// @notice Proves custody equals liabilities and terminal transitions cannot exceed real locks.
 contract EscrowInvariantTest is Test {
     MockStablecoin token;
     MockStablecoin tokenB;

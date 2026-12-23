@@ -4,7 +4,11 @@ pragma solidity ^0.8.25;
 import { Test } from "forge-std/Test.sol";
 import { IERC20Metadata } from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
+/// @title TrustRail fork metadata tests
+/// @notice Verifies configured external stablecoins expose expected production metadata.
+/// @dev The test is a no-op when FOUNDRY_FORK_URL is absent, but configured fork runs fail closed.
 contract EscrowManagerForkTest is Test {
+    /// @notice Checks deployed code, six decimals, and non-zero supply for both fork assets.
     function testForkStablecoinContractsHaveExpectedMetadata() public {
         string memory rpc = vm.envOr("FOUNDRY_FORK_URL", string(""));
         if (bytes(rpc).length == 0) return;

@@ -7,12 +7,21 @@ import { IERC20Metadata } from "@openzeppelin/contracts/token/ERC20/extensions/I
 import { ERC1967Proxy } from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import { EscrowManager } from "../src/EscrowManager.sol";
 
+/// @dev Minimal Safe-compatible governance view used to fail closed on invalid multisig setup.
 interface ISafeGovernanceView {
     function getThreshold() external view returns (uint256);
     function getOwners() external view returns (address[] memory);
 }
 
+/// @title TrustRail deployment entry point
+/// @notice Deploys the Timelock, implementation, and initialized ERC1967 proxy.
+/// @dev All protocol values are injected by `scripts/deploy.ts` from `network.config.ts`; this
+/// script deliberately contains no network-specific addresses, fees, or private credentials.
 contract DeployAll is Script {
+    /// @notice Deploys and initializes the complete production contract topology.
+    /// @return proxy Initialized ERC1967 proxy used by integrations.
+    /// @return implementation EscrowManager implementation address.
+    /// @return timelock Timelock that owns the proxy's administrator role.
     function run() external returns (address proxy, address implementation, address timelock) {
         uint256 deployerKey = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address multisig = vm.envAddress("GOVERNANCE_MULTISIG");

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
+// Compare committed integration ABIs with freshly compiled artifacts byte-for-byte after parsing.
 for (const [artifact, source] of [["artifacts/abi/EscrowManager.json", "out/EscrowManager.sol/EscrowManager.json"], ["artifacts/abi/IEscrowManager.json", "out/IEscrowManager.sol/IEscrowManager.json"]]) {
   const actual = JSON.parse(readFileSync(source, "utf8"));
   const committed = JSON.parse(readFileSync(artifact, "utf8"));
